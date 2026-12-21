@@ -20,7 +20,6 @@ const SLICES = [
     subtitle: "High-Altitude Trails & Passes",
     description:
       "Guided Himalayan trails, scenic mountain passes, and raw wilderness camps crafted for unhurried outdoor exploration.",
-    gif: `${PUBLIC_URL}/assets/segments/nature_adventure_home.gif`,
     poster: `${PUBLIC_URL}/assets/segments/nature_adventure_home.jpeg`,
     objectPosition: "50% 42%",
   },
@@ -42,7 +41,6 @@ const SLICES = [
     subtitle: "Slow Travel & Private Villas",
     description:
       "Unhurried private getaways, handpicked boutique estates, and bespoke family escapes curated around your pace.",
-    gif: `${PUBLIC_URL}/assets/segments/leisure_trip.gif`,
     poster: `${PUBLIC_URL}/assets/segments/leisure_home.jpeg`,
     objectPosition: "50% 48%",
   },
@@ -65,7 +63,6 @@ const SLICES = [
     subtitle: "Sacred Ghats & Ashrams",
     description:
       "Quiet pilgrimage journeys, sacred river evenings, and restorative Himalayan retreats shaped with depth and stillness.",
-    gif: `${PUBLIC_URL}/assets/segments/spiritual_home.gif`,
     poster: `${PUBLIC_URL}/assets/segments/spiritual_home.jpg`,
     objectPosition: "50% 44%",
   },
@@ -87,7 +84,6 @@ const SLICES = [
     subtitle: "Forts, Folklore & Artisans",
     description:
       "Timeless royal forts, living artisan traditions, and intimate cultural evenings curated across historic heritage estates.",
-    gif: `${PUBLIC_URL}/assets/segments/heritage.gif`,
     poster: `${PUBLIC_URL}/assets/segments/heritage_home.jpg`,
     objectPosition: "50% 40%",
   },
@@ -135,7 +131,6 @@ export default function Hero({ segments, active, onSelect }) {
           title: (s.name || s.label || s.id).toUpperCase(),
           subtitle: s.accent || s.headline || "",
           description: s.description || "",
-          gif: s.image,
           poster: s.image,
           objectPosition: "50% 45%",
         }));
@@ -345,14 +340,13 @@ export default function Hero({ segments, active, onSelect }) {
           >
             {visibleSlices.map((slice) => {
               const isCurrent = displaySlice?.id === slice.id;
-              const hasMotionMedia = Boolean(slice.video || slice.gif);
-              const shouldMountMotion =
-                hasMotionMedia &&
+              const shouldMountVideo =
+                Boolean(slice.video) &&
                 !prefersReducedMotion &&
                 activatedGifs.has(slice.id);
-              const isMotionReady = shouldMountMotion && loadedGifs.has(slice.id);
+              const isVideoReady = shouldMountVideo && loadedGifs.has(slice.id);
               const showKenBurns =
-                !prefersReducedMotion && isCurrent && !isMotionReady;
+                !prefersReducedMotion && isCurrent && !isVideoReady;
 
               return (
                 <div
@@ -385,50 +379,31 @@ export default function Hero({ segments, active, onSelect }) {
                     }}
                   />
 
-                  {/* Full-screen Video or Animated GIF — loaded on-demand, crossfades smoothly once ready */}
-                  {shouldMountMotion &&
-                    (slice.video ? (
-                      <video
-                        src={slice.video}
-                        poster={slice.poster}
-                        autoPlay
-                        muted
-                        loop
-                        playsInline
-                        preload="auto"
-                        aria-hidden="true"
-                        onLoadedData={() => markGifLoaded(slice.id)}
-                        onCanPlay={() => markGifLoaded(slice.id)}
-                        className="absolute inset-0 h-full w-full object-cover transform-gpu"
-                        style={{
-                          objectPosition: slice.objectPosition || "50% 45%",
-                          opacity: isCurrent && isMotionReady ? 1 : 0,
-                          transform:
-                            isCurrent && isMotionReady
-                              ? "scale(1.02)"
-                              : "scale(1.06)",
-                          transition: `opacity 0.65s ${LUXURY_EASE_CSS}, transform 1.2s ${LUXURY_EASE_CSS}`,
-                        }}
-                      />
-                    ) : (
-                      <img
-                        src={slice.gif}
-                        alt=""
-                        aria-hidden="true"
-                        decoding="async"
-                        onLoad={() => markGifLoaded(slice.id)}
-                        className="absolute inset-0 h-full w-full object-cover transform-gpu"
-                        style={{
-                          objectPosition: slice.objectPosition || "50% 45%",
-                          opacity: isCurrent && isMotionReady ? 1 : 0,
-                          transform:
-                            isCurrent && isMotionReady
-                              ? "scale(1.02)"
-                              : "scale(1.06)",
-                          transition: `opacity 0.65s ${LUXURY_EASE_CSS}, transform 1.2s ${LUXURY_EASE_CSS}`,
-                        }}
-                      />
-                    ))}
+                  {/* Full-screen Video — loaded on-demand, crossfades smoothly once ready */}
+                  {shouldMountVideo && (
+                    <video
+                      src={slice.video}
+                      poster={slice.poster}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="auto"
+                      aria-hidden="true"
+                      onLoadedData={() => markGifLoaded(slice.id)}
+                      onCanPlay={() => markGifLoaded(slice.id)}
+                      className="absolute inset-0 h-full w-full object-cover transform-gpu"
+                      style={{
+                        objectPosition: slice.objectPosition || "50% 45%",
+                        opacity: isCurrent && isVideoReady ? 1 : 0,
+                        transform:
+                          isCurrent && isVideoReady
+                            ? "scale(1.02)"
+                            : "scale(1.06)",
+                        transition: `opacity 0.65s ${LUXURY_EASE_CSS}, transform 1.2s ${LUXURY_EASE_CSS}`,
+                      }}
+                    />
+                  )}
                 </div>
               );
             })}
