@@ -43,7 +43,7 @@ function LevelDropdown({ step, label, value, onChange, placeholder, options, tes
 }
 
 export default function Packages() {
-  const { packages, segments, destinations, getDestination } = useCatalog();
+  const { packages, segments, destinations, status, getDestination } = useCatalog();
   const [params, setParams] = useSearchParams();
   const segment = params.get("segment") || ALL;
   const destination = params.get("destination") || ALL;
@@ -74,6 +74,13 @@ export default function Packages() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
+
+  useEffect(() => {
+    if (status === "ready" && segment !== ALL && !segments.some((s) => s.id === segment)) {
+      setFilterParams({ segment: ALL, destination: ALL, tour: ALL });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, segment, segments]);
 
   // Level 1 Options: All Segments
   const segmentOptions = useMemo(

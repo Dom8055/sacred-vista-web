@@ -109,17 +109,29 @@ export default function InquiryForm({
     }
   };
 
+  const isLight = !embedded;
+  const labelCls = isLight
+    ? "block font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9A7432]"
+    : "block text-[10px] font-semibold uppercase tracking-[0.22em] text-ivory/85";
+  const inputCls = isLight
+    ? "mt-1.5 w-full rounded-xl border border-[#10251B]/15 bg-[#FAF6EE]/70 px-4 py-3 text-sm text-[#10251B] placeholder:text-[#10251B]/40 transition-all duration-200 focus:border-[#B68B50] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#D6B36B]/25"
+    : "glass-input";
+  const optionCls = isLight ? "bg-white text-[#10251B]" : "bg-forest text-ivory";
+  const errorCls = isLight
+    ? "mt-1 text-[11px] font-medium text-red-700"
+    : "mt-1 text-[11px] font-medium text-amber-300";
+
   const formContent = (
     <>
       {!embedded && (
-        <div className="relative z-10 border-b border-white/15 pb-5 mb-6">
-          <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.26em] text-gold">
+        <div className="relative z-10 border-b border-[#D6B36B]/25 pb-5 mb-6">
+          <p className="inline-flex items-center gap-1.5 font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.26em] text-[#9A7432]">
             <Sparkles className="h-3 w-3" /> Private Concierge
           </p>
-          <h3 className="mt-2 font-serif text-2xl sm:text-3xl leading-tight text-ivory">
+          <h3 className="mt-2 font-serif text-2xl sm:text-3xl leading-tight text-[#10251B]">
             Plan Your Journey
           </h3>
-          <p className="mt-1 text-xs sm:text-sm leading-relaxed text-ivory/75">
+          <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[#10251B]/65">
             Share your preferences and our travel curator will connect with you personally.
           </p>
         </div>
@@ -128,7 +140,7 @@ export default function InquiryForm({
       <form
         onSubmit={submit}
         noValidate
-        className="relative z-10 space-y-4 text-ivory"
+        className={`relative z-10 space-y-4 ${isLight ? "text-[#10251B]" : "text-ivory"}`}
         data-testid="inquiry-form"
       >
         <AnimatePresence>
@@ -137,16 +149,20 @@ export default function InquiryForm({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="flex items-center justify-between gap-3 rounded-xl border border-gold/45 bg-white/[0.08] px-4 py-2.5 text-xs text-ivory backdrop-blur-md"
+              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs ${
+                isLight
+                  ? "border-[#D6B36B]/50 bg-[#FAF6EE] text-[#10251B]"
+                  : "border-gold/45 bg-white/[0.08] text-ivory backdrop-blur-md"
+              }`}
               data-testid="inquiry-context"
             >
               <span className="flex items-center gap-2">
-                <Compass className="h-3.5 w-3.5 text-gold shrink-0" />
+                <Compass className={`h-3.5 w-3.5 shrink-0 ${isLight ? "text-[#9A7432]" : "text-gold"}`} />
                 <span>
-                  <span className="mr-2 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
+                  <span className={`mr-2 text-[10px] font-bold uppercase tracking-[0.2em] ${isLight ? "text-[#9A7432]" : "text-gold"}`}>
                     Selected
                   </span>
-                  <strong className="font-serif text-sm text-ivory">
+                  <strong className={`font-serif text-sm ${isLight ? "text-[#10251B]" : "text-ivory"}`}>
                     {pkg ? pkg.title : dest?.name}
                   </strong>
                 </span>
@@ -156,7 +172,7 @@ export default function InquiryForm({
                   type="button"
                   onClick={onClearContext}
                   aria-label="Remove context"
-                  className="text-ivory/80 hover:text-gold"
+                  className={isLight ? "text-[#10251B]/60 hover:text-[#9A7432]" : "text-ivory/80 hover:text-gold"}
                   data-testid="inquiry-context-clear"
                 >
                   <X className="h-4 w-4" />
@@ -167,16 +183,13 @@ export default function InquiryForm({
         </AnimatePresence>
 
         <div>
-          <label
-            htmlFor="name"
-            className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-ivory/85"
-          >
+          <label htmlFor="name" className={labelCls}>
             Full Name *
           </label>
           <input
             id="name"
             type="text"
-            className="glass-input"
+            className={inputCls}
             value={form.name}
             onChange={set("name")}
             placeholder="Your full name"
@@ -184,24 +197,21 @@ export default function InquiryForm({
             data-testid="inquiry-name-input"
           />
           {errors.name && (
-            <p className="mt-1 text-[11px] font-medium text-amber-300" role="alert" data-testid="error-name">
+            <p className={errorCls} role="alert" data-testid="error-name">
               {errors.name}
             </p>
           )}
         </div>
 
-        <div className={`grid gap-3.5 ${compact ? "" : "sm:grid-cols-2"}`}>
+        <div className={`grid gap-4 ${compact ? "" : "sm:grid-cols-2"}`}>
           <div>
-            <label
-              htmlFor="email"
-              className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-ivory/85"
-            >
+            <label htmlFor="email" className={labelCls}>
               Email *
             </label>
             <input
               id="email"
               type="email"
-              className="glass-input"
+              className={inputCls}
               value={form.email}
               onChange={set("email")}
               placeholder="you@email.com"
@@ -209,23 +219,20 @@ export default function InquiryForm({
               data-testid="inquiry-email-input"
             />
             {errors.email && (
-              <p className="mt-1 text-[11px] font-medium text-amber-300" role="alert" data-testid="error-email">
+              <p className={errorCls} role="alert" data-testid="error-email">
                 {errors.email}
               </p>
             )}
           </div>
 
           <div>
-            <label
-              htmlFor="phone"
-              className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-ivory/85"
-            >
+            <label htmlFor="phone" className={labelCls}>
               Phone *
             </label>
             <input
               id="phone"
               type="tel"
-              className="glass-input"
+              className={inputCls}
               value={form.phone}
               onChange={set("phone")}
               placeholder="+91 98765 43210"
@@ -233,19 +240,16 @@ export default function InquiryForm({
               data-testid="inquiry-phone-input"
             />
             {errors.phone && (
-              <p className="mt-1 text-[11px] font-medium text-amber-300" role="alert" data-testid="error-phone">
+              <p className={errorCls} role="alert" data-testid="error-phone">
                 {errors.phone}
               </p>
             )}
           </div>
         </div>
 
-        <div className={`grid gap-3.5 ${compact ? "" : "sm:grid-cols-2"}`}>
+        <div className={`grid gap-4 ${compact ? "" : "sm:grid-cols-2"}`}>
           <div>
-            <label
-              htmlFor="segment"
-              className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-ivory/85"
-            >
+            <label htmlFor="segment" className={labelCls}>
               Travel Style
             </label>
             <select
@@ -262,17 +266,17 @@ export default function InquiryForm({
                       : f.package_id,
                 }));
               }}
-              className="glass-input appearance-none"
+              className={`${inputCls} appearance-none`}
               data-testid="inquiry-segment-select"
             >
-              <option value="" className="bg-forest text-ivory">
+              <option value="" className={optionCls}>
                 Select a travel style (optional)
               </option>
               {segments.map((s) => (
                 <option
                   key={s.id}
                   value={s.id}
-                  className="bg-forest text-ivory"
+                  className={optionCls}
                   data-testid={`inquiry-segment-${s.id}`}
                 >
                   {s.label}
@@ -282,10 +286,7 @@ export default function InquiryForm({
           </div>
 
           <div>
-            <label
-              htmlFor="package_id"
-              className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-ivory/85"
-            >
+            <label htmlFor="package_id" className={labelCls}>
               Package / Expedition
             </label>
             <select
@@ -300,17 +301,17 @@ export default function InquiryForm({
                   segment: found?.segment_id || f.segment,
                 }));
               }}
-              className="glass-input appearance-none"
+              className={`${inputCls} appearance-none`}
               data-testid="inquiry-package-select"
             >
-              <option value="" className="bg-forest text-ivory">
+              <option value="" className={optionCls}>
                 Select a package (or custom journey)
               </option>
               {(form.segment
                 ? packages.filter((p) => p.segment_id === form.segment)
                 : packages
               ).map((p) => (
-                <option key={p.id} value={p.id} className="bg-forest text-ivory">
+                <option key={p.id} value={p.id} className={optionCls}>
                   {p.title}
                 </option>
               ))}
@@ -319,23 +320,20 @@ export default function InquiryForm({
         </div>
 
         <div>
-          <label
-            htmlFor="message"
-            className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-ivory/85"
-          >
+          <label htmlFor="message" className={labelCls}>
             Your journey expectation for us *
           </label>
           <textarea
             id="message"
             rows={compact ? 3 : 4}
-            className="glass-input resize-none"
+            className={`${inputCls} resize-none`}
             value={form.message}
             onChange={set("message")}
             placeholder="Dates, number of travellers, destinations or wildlife you hope to see…"
             data-testid="inquiry-message-input"
           />
           {errors.message && (
-            <p className="mt-1 text-[11px] font-medium text-amber-300" role="alert" data-testid="error-message">
+            <p className={errorCls} role="alert" data-testid="error-message">
               {errors.message}
             </p>
           )}
@@ -354,7 +352,11 @@ export default function InquiryForm({
 
         {serverError && (
           <p
-            className="rounded-lg border border-red-400/40 bg-red-950/60 px-3.5 py-2.5 text-xs text-red-200"
+            className={`rounded-lg border px-3.5 py-2.5 text-xs ${
+              isLight
+                ? "border-red-200 bg-red-50 text-red-700"
+                : "border-red-400/40 bg-red-950/60 text-red-200"
+            }`}
             role="alert"
             data-testid="inquiry-server-error"
           >
@@ -365,7 +367,11 @@ export default function InquiryForm({
         <button
           type="submit"
           disabled={state === "loading"}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-gold/50 bg-gold px-6 py-3.5 text-xs font-bold uppercase tracking-[0.22em] text-forest shadow-[0_10px_30px_rgba(182,139,80,0.35)] transition-all duration-300 hover:bg-sand disabled:opacity-60"
+          className={`mt-2 flex w-full items-center justify-center gap-2 rounded-full border px-6 py-3.5 font-['Inter',sans-serif] text-xs font-bold uppercase tracking-[0.22em] transition-all duration-300 disabled:opacity-60 ${
+            isLight
+              ? "border-[#10251B] bg-[#10251B] text-[#FAF6EE] shadow-[0_12px_30px_rgba(16,37,27,0.22)] hover:-translate-y-0.5 hover:border-[#D6B36B] hover:bg-[#D6B36B] hover:text-[#10251B]"
+              : "border-gold/50 bg-gold text-forest shadow-[0_10px_30px_rgba(182,139,80,0.35)] hover:bg-sand"
+          }`}
           data-testid="inquiry-submit-btn"
         >
           {state === "loading" ? (
@@ -379,7 +385,7 @@ export default function InquiryForm({
           )}
         </button>
 
-        <p className="pt-1 text-center text-[11px] text-ivory/65">
+        <p className={`pt-1 text-center text-[11px] ${isLight ? "text-[#10251B]/55" : "text-ivory/65"}`}>
           Inquiry only — no payment is taken. Our team confirms every arrangement personally.
         </p>
       </form>
@@ -450,9 +456,8 @@ export default function InquiryForm({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/25 bg-forest/70 p-6 text-ivory shadow-[0_24px_70px_rgba(20,39,31,0.32),inset_0_1px_1px_rgba(255,255,255,0.25)] backdrop-blur-xl sm:p-8">
-      <div className="pointer-events-none absolute -top-24 -left-24 h-56 w-56 rounded-full bg-gold/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -right-24 h-56 w-56 rounded-full bg-sage/15 blur-3xl" />
+    <div className="relative overflow-hidden rounded-2xl border border-[#D6B36B]/45 bg-white p-7 text-[#10251B] shadow-[0_24px_65px_rgba(16,37,27,0.08)] sm:p-9">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#D6B36B] to-transparent" />
       {formContent}
     </div>
   );

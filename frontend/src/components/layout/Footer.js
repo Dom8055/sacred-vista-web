@@ -32,7 +32,11 @@ const Col = ({ title, children }) => (
 );
 
 export default function Footer() {
-  const { segments } = useCatalog();
+  const { segments = [], status } = useCatalog() || {};
+  const navItems =
+    status === "ready" && segments.length === 0
+      ? NAV.filter((n) => n.to !== "/#category")
+      : NAV;
   const year = new Date().getFullYear();
   const socials = SITE.socials.filter((s) => s.url);
 
@@ -88,7 +92,7 @@ export default function Footer() {
 
           <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-8">
             <Col title="Explore">
-              {NAV.map((n) => (
+              {navItems.map((n) => (
                 <li key={n.to}>
                   <Link
                     to={n.to}
@@ -121,19 +125,21 @@ export default function Footer() {
               ))}
             </Col>
 
-            <Col title="Travel Styles">
-              {segments.map((s) => (
-                <li key={s.id}>
-                  <Link
-                    to={`/packages?segment=${s.id}`}
-                    className="link-line hover:text-ivory"
-                    data-testid={`footer-segment-${s.id}`}
-                  >
-                    {s.label}
-                  </Link>
-                </li>
-              ))}
-            </Col>
+            {segments.length > 0 && (
+              <Col title="Travel Styles">
+                {segments.map((s) => (
+                  <li key={s.id}>
+                    <Link
+                      to={`/packages?segment=${s.id}`}
+                      className="link-line hover:text-ivory"
+                      data-testid={`footer-segment-${s.id}`}
+                    >
+                      {s.label}
+                    </Link>
+                  </li>
+                ))}
+              </Col>
+            )}
 
             <Col title="Social & Connect">
               {socials.map((s) => {

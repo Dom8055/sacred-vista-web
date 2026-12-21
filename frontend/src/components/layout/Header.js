@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 import { Logo } from "@/components/sv/Logo";
+import { useCatalog } from "@/context/CatalogContext";
 import { NAV, SITE } from "@/data/site";
 import { scrollToTop, scrollToEl } from "@/hooks/useLenis";
 
@@ -10,6 +11,11 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { pathname, hash } = useLocation();
+  const { segments = [], status } = useCatalog() || {};
+  const navItems =
+    status === "ready" && segments.length === 0
+      ? NAV.filter((n) => n.to !== "/#category")
+      : NAV;
 
   useEffect(() => {
     const onScroll = () => {
@@ -92,7 +98,7 @@ export default function Header() {
             <Logo className="h-16 lg:h-20 w-auto" />
           </Link>
           <nav className="hidden items-center gap-5 xl:gap-7 lg:flex" aria-label="Primary">
-            {NAV.map((n) => (
+            {navItems.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
@@ -149,7 +155,7 @@ export default function Header() {
               </button>
             </div>
             <nav className="shell mt-4 flex flex-1 flex-col gap-1" aria-label="Mobile">
-              {NAV.map((n, i) => (
+              {navItems.map((n, i) => (
                 <motion.div key={n.to} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 + i * 0.05, duration: 0.5 }}>
                   <NavLink
                     to={n.to}

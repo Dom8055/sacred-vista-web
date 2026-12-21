@@ -8,6 +8,7 @@ import {
   Compass,
   Download,
   Eye,
+  EyeOff,
   FileSpreadsheet,
   Loader2,
   Mail,
@@ -26,7 +27,9 @@ import {
   X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -107,11 +110,15 @@ function escapeHtml(val) {
 function InquiriesPanel({ logout }) {
   const {
     packages = [],
-    segments = [],
+    segments: activeSegments = [],
+    allSegments = [],
     getPackage,
-    getSegment,
+    getSegment: getActiveSegment,
+    getAnySegment,
     getDestination,
   } = useCatalog();
+  const segments = allSegments.length ? allSegments : activeSegments;
+  const getSegment = getAnySegment || getActiveSegment;
   const [rows, setRows] = useState(null);
   const [filter, setFilter] = useState("all");
   const [segmentFilter, setSegmentFilter] = useState("all");
@@ -592,10 +599,10 @@ function InquiriesPanel({ logout }) {
                 <SelectValue placeholder="Segment" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All 7 Segments</SelectItem>
+                <SelectItem value="all">All Segments</SelectItem>
                 {segments.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.name}
+                    {s.name}{s.enabled === false ? " (Off)" : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1500,6 +1507,232 @@ function ReviewsPanel({ logout }) {
   );
 }
 
+function SegmentsPanel({ logout }) {
+  const { allSegments = [], reload } = useCatalog() || {};
+  const [rows, setRows] = useState(null);
+  const [adminPackages, setAdminPackages] = useState([]);
+  const [busyId, setBusyId] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    setError("");
+    Promise.all([
+      http.get("/admin/segments"),
+      http.get("/admin/packages").catch(() => ({ data: [] })),
+    ])
+      .then(([segRes, pkgRes]) => {
+        setRows(Array.isArray(segRes.data) ? segRes.data : []);
+        setAdminPackages(Array.isArray(pkgRes.data) ? pkgRes.data : []);
+      })
+      .catch((e) => {
+        if (e?.response?.status === 401) logout();
+        setError(apiError(e));
+        setRows([]);
+      });
+  }, [logout]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const list = rows !== null ? rows : allSegments;
+
+  const pkgCountBySeg = useMemo(() => {
+    const counts = {};
+    adminPackages.forEach((p) => {
+      if (!p.segment_id || p.retired) return;
+      counts[p.segment_id] = (counts[p.segment_id] || 0) + 1;
+    });
+    return counts;
+  }, [adminPackages]);
+
+  const activeCount = list.filter((s) => s.enabled !== false).length;
+
+  const toggleSegment = async (seg, nextEnabled) => {
+    setBusyId(seg.id);
+    setError("");
+    setRows((prev) =>
+      (prev || list).map((item) =>
+        item.id === seg.id ? { ...item, enabled: nextEnabled } : item
+      )
+    );
+    try {
+      await http.patch(`/admin/segments/${seg.id}`, { enabled: nextEnabled });
+      reload?.();
+      toast.success(
+        nextEnabled
+          ? `${seg.name} turned ON — now visible across the website.`
+          : `${seg.name} turned OFF — hidden across the website.`
+      );
+    } catch (e) {
+      if (e?.response?.status === 401) logout();
+      setError(apiError(e));
+      setRows((prev) =>
+        (prev || list).map((item) =>
+          item.id === seg.id ? { ...item, enabled: !nextEnabled } : item
+        )
+      );
+      toast.error(apiError(e, "Could not update segment status."));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const setAllSegments = async (nextEnabled) => {
+    const targets = list.filter((s) => (s.enabled !== false) !== nextEnabled);
+    if (!targets.length) return;
+    setBulkBusy(true);
+    setError("");
+    try {
+      await Promise.all(
+        targets.map((s) => http.patch(`/admin/segments/${s.id}`, { enabled: nextEnabled }))
+      );
+      setRows(list.map((s) => ({ ...s, enabled: nextEnabled })));
+      reload?.();
+      toast.success(
+        nextEnabled
+          ? "All segments turned ON across the website."
+          : "All segments turned OFF across the website."
+      );
+    } catch (e) {
+      if (e?.response?.status === 401) logout();
+      setError(apiError(e));
+      load();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  if (rows === null && !allSegments.length) return <Loading />;
+
+  return (
+    <div className="mt-2 space-y-6" data-testid="admin-segments-panel">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-char/10 bg-white p-6 shadow-[0_4px_20px_rgba(20,39,31,0.04)] sm:flex-row sm:items-center">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-serif text-3xl text-forest">Travel Segments</h2>
+            <span className="rounded-full bg-forest px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">
+              {activeCount} of {list.length} Active
+            </span>
+          </div>
+          <p className="mt-1.5 max-w-2xl text-sm text-char/65">
+            Turn segments on or off instantly. Disabled segments and their packages are hidden everywhere on the public website — including the homepage hero, category grid, interactive map, packages, inquiry forms, footer, blog, and reviews.
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {activeCount < list.length && (
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => setAllSegments(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-forest px-4 py-2 text-xs font-semibold text-gold transition-colors hover:bg-forest/90 disabled:opacity-50"
+              data-testid="admin-segments-enable-all"
+            >
+              <Eye className="h-3.5 w-3.5" /> Turn All On
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={load}
+            className="inline-flex items-center gap-1.5 rounded-full border border-char/15 bg-ivory/70 px-3.5 py-2 text-xs font-medium text-forest transition-colors hover:border-gold"
+            title="Refresh segments"
+          >
+            <RotateCw className="h-3.5 w-3.5" /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {list.map((seg) => {
+          const isEnabled = seg.enabled !== false;
+          const isBusy = busyId === seg.id || bulkBusy;
+          const pkgCount = pkgCountBySeg[seg.id] || 0;
+
+          return (
+            <div
+              key={seg.id}
+              data-testid={`admin-segment-card-${seg.id}`}
+              className={`flex items-center justify-between gap-4 rounded-2xl border p-4 transition-all ${
+                isEnabled
+                  ? "border-char/12 bg-white shadow-[0_4px_20px_rgba(20,39,31,0.04)]"
+                  : "border-char/10 bg-ivory/60 opacity-80"
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-forest">
+                  {seg.image && (
+                    <img
+                      src={img(seg.image, 300)}
+                      alt={seg.name}
+                      className={`h-full w-full object-cover transition-all duration-300 ${
+                        isEnabled ? "" : "grayscale opacity-60"
+                      }`}
+                    />
+                  )}
+                  {!isEnabled && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-ivory">
+                      <EyeOff className="h-4 w-4" />
+                    </span>
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="truncate font-serif text-xl text-forest">{seg.name}</h3>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] ${
+                        isEnabled
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-char/12 text-char/60"
+                      }`}
+                    >
+                      {isEnabled ? "Live" : "Off"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-char/65">{seg.headline || seg.accent}</p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-char/50">
+                    <span className="font-mono">#{seg.id}</span>
+                    <span>·</span>
+                    <span>
+                      {pkgCount} {pkgCount === 1 ? "package" : "packages"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-3 pl-2">
+                <span
+                  className={`text-xs font-semibold uppercase tracking-[0.14em] ${
+                    isEnabled ? "text-forest" : "text-char/45"
+                  }`}
+                >
+                  {isEnabled ? "On" : "Off"}
+                </span>
+                <Switch
+                  checked={isEnabled}
+                  disabled={isBusy}
+                  onCheckedChange={(checked) => toggleSegment(seg, checked)}
+                  aria-label={`Toggle ${seg.name} segment`}
+                  data-testid={`admin-segment-toggle-${seg.id}`}
+                  className="h-6 w-11 data-[state=checked]:bg-forest data-[state=unchecked]:bg-char/25 [&>span]:h-5 [&>span]:w-5 [&>span]:bg-ivory [&>span]:data-[state=checked]:translate-x-5"
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function DestinationsPanel({ destinations, onAdd, onEdit, onDeleted }) {
   const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState("");
@@ -1584,7 +1817,7 @@ export default function Admin() {
 
   // Derive active tab from subroute e.g. /admin/packages -> "packages", default "dashboard"
   const pathSegment = location.pathname.replace(/^\/admin\/?/, "").split("/")[0];
-  const validTabs = ["dashboard", "inquiries", "reviews", "blogs", "packages", "destinations"];
+  const validTabs = ["dashboard", "inquiries", "reviews", "blogs", "segments", "packages", "destinations"];
   const tab = validTabs.includes(pathSegment) ? pathSegment : "dashboard";
 
   const handleTabChange = (newTab) => {
@@ -1641,6 +1874,7 @@ function AdminShell({ user, logout, tab, setTab, destinations, reload, onAddDest
       {tab === "inquiries" && <InquiriesPanel logout={logout} />}
       {tab === "blogs" && <BlogsPanel logout={logout} />}
       {tab === "reviews" && <ReviewsPanel logout={logout} />}
+      {tab === "segments" && <SegmentsPanel logout={logout} />}
       {tab === "packages" && <PackageEditor />}
       {tab === "destinations" && (
         <DestinationsPanel

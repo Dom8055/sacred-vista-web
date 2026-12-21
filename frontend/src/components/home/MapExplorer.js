@@ -16,8 +16,8 @@ import { img, inr, nights } from "@/lib/sv";
 import { MaskLines, Reveal } from "@/components/sv/Motion";
 import WorldMap from "./WorldMap";
 
-const MAP_BG_IMG =
-  "https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=1800&q=80";
+const PUBLIC_URL = (import.meta.env.BASE_URL || "").replace(/\/$/, "");
+const MAP_BG_IMG = `${PUBLIC_URL}/assets/segments/atlas_bg_monochrome.jpg`;
 
 function MiniPackage({ pkg, dest }) {
   const routeNames = Array.isArray(pkg.route)
@@ -34,10 +34,10 @@ function MiniPackage({ pkg, dest }) {
     >
       <Link
         to={`/packages/${pkg.id}`}
-        className="group relative flex items-center gap-4 rounded-xl border border-white/15 bg-black/35 p-3.5 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-gold/55 hover:bg-black/50"
+        className="group relative flex items-center gap-4 rounded-xl border border-[#D6B36B]/35 bg-white/80 p-3.5 shadow-[0_4px_14px_rgba(31,36,33,0.05)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[#B68B50] hover:bg-white hover:shadow-[0_10px_24px_rgba(31,36,33,0.1)]"
         data-testid={`map-package-${pkg.id}`}
       >
-        <span className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-white/15 sm:h-20 sm:w-24">
+        <span className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-[#D6B36B]/30 sm:h-20 sm:w-24">
           <img
             src={img(pkg.image, 320)}
             alt={pkg.title}
@@ -46,25 +46,25 @@ function MiniPackage({ pkg, dest }) {
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold">
+          <span className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A7432]">
             <MapPin className="h-3 w-3 shrink-0" />
             <span>{dest?.name || "Reserve"}</span>
-            <span className="text-ivory/40">•</span>
-            <span className="text-ivory/80">{nights(pkg.duration_days)}</span>
+            <span className="text-[#1F2421]/30">•</span>
+            <span className="text-[#3C423E]">{nights(pkg.duration_days)}</span>
           </span>
-          <span className="mt-1 block truncate font-serif text-lg text-ivory transition-colors group-hover:text-gold">
+          <span className="mt-1 block truncate font-serif text-lg text-[#1F2421] transition-colors group-hover:text-[#9A7432]">
             {pkg.title}
           </span>
           {routeNames.length > 0 && (
-            <span className="mt-0.5 block truncate text-[11px] text-ivory/65">
+            <span className="mt-0.5 block truncate text-[11px] text-[#555B57]">
               Route: {routeNames.slice(0, 4).join(" → ")}
             </span>
           )}
-          <span className="mt-1 block text-xs font-medium text-ivory/85">
-            from <strong className="text-gold">{inr(pkg.price_inr)}</strong>
+          <span className="mt-1 block text-xs font-medium text-[#3C423E]">
+            from <strong className="text-[#9A7432]">{inr(pkg.price_inr)}</strong>
           </span>
         </span>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/35 bg-gold/15 text-gold transition-all duration-300 group-hover:bg-gold group-hover:text-forest">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#D6B36B]/55 bg-[#FAF6EE] text-[#9A7432] transition-all duration-300 group-hover:bg-[#1F2421] group-hover:border-[#1F2421] group-hover:text-[#FAF6EE]">
           <ArrowUpRight className="h-4 w-4" />
         </span>
       </Link>
@@ -90,6 +90,18 @@ export default function MapExplorer({ segment = null, compact = false }) {
       setActiveSegmentId("all");
     }
   }, [segment?.id]);
+
+  // Reset active filter if that segment was turned off
+  useEffect(() => {
+    if (
+      !segment &&
+      activeSegmentId !== "all" &&
+      segments.length > 0 &&
+      !segments.some((s) => s.id === activeSegmentId)
+    ) {
+      setActiveSegmentId("all");
+    }
+  }, [segment, activeSegmentId, segments]);
 
   // Packages matching the current segment scope
   const scopedPackages = useMemo(() => {
@@ -184,16 +196,16 @@ export default function MapExplorer({ segment = null, compact = false }) {
       }`}
       data-testid="map-explorer"
     >
-      {/* Atmospheric Wilderness Backdrop Image for True Glassmorphism */}
+      {/* Atmospheric Monochrome Backdrop Image for True Glassmorphism */}
       <img
         src={backdropImage}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30 transition-all duration-700"
+        loading="lazy"
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-70 transition-all duration-700"
       />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-forest/85 via-forest/75 to-[#0b1711]/95" />
-      <div className="pointer-events-none absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-gold/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 right-1/4 h-96 w-96 rounded-full bg-sage/15 blur-3xl" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/30 to-[#0a0f0d]/85" />
+      <div className="pointer-events-none absolute -top-32 left-1/4 h-96 w-96 rounded-full bg-gold/10 blur-3xl" />
 
       <div className="relative z-10 w-full px-5 sm:px-8 lg:px-12">
         {/* Top Section Header + Segment Filter Bar */}
@@ -299,28 +311,19 @@ export default function MapExplorer({ segment = null, compact = false }) {
 
         {/* Main Two-Column Glassmorphic Grid */}
         <div className="grid items-start gap-8 lg:grid-cols-12">
-          {/* ── LEFT COLUMN: 70% Opacity Glassmorphic Destination & Expedition Dossier ── */}
+          {/* ── LEFT COLUMN: Light Warm Ivory Destination & Expedition Dossier ── */}
           <div className="min-w-0 lg:col-span-5">
-            <div className="relative overflow-hidden rounded-2xl border border-gold/40 bg-[#0d1d16] p-6 text-ivory shadow-[0_28px_80px_rgba(0,0,0,0.65),inset_0_1px_2px_rgba(255,255,255,0.35)] sm:p-7">
-              <img
-                src={sel?.banner ? img(sel.banner, 900) : backdropImage}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35 transition-all duration-500"
-              />
-              {/* 70% Opacity Frosted Glass Layer */}
-              <div className="pointer-events-none absolute inset-0 bg-forest/70 backdrop-blur-xl" />
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-gold/80 to-transparent" />
-              <div className="pointer-events-none absolute -top-20 -left-20 h-48 w-48 rounded-full bg-gold/25 blur-3xl" />
+            <div className="relative overflow-hidden rounded-2xl border border-[#D6B36B]/55 bg-[#FAF6EE]/95 p-6 text-[#1F2421] shadow-[0_28px_80px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl sm:p-7">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#D6B36B] to-transparent" />
 
               {/* Dossier Top Navigation Bar */}
-              <div className="relative z-10 flex items-center justify-between gap-2 border-b border-gold/25 pb-4">
+              <div className="relative z-10 flex items-center justify-between gap-2 border-b border-[#D6B36B]/30 pb-4">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#9A7432]">
                     {sel ? "Selected Reserve" : "Active Scope"}
                   </p>
                   <p
-                    className="mt-0.5 text-xs uppercase tracking-[0.18em] text-ivory/80"
+                    className="mt-0.5 text-xs uppercase tracking-[0.18em] text-[#4A4F4B]"
                     data-testid="map-summary"
                   >
                     {sel
@@ -342,7 +345,7 @@ export default function MapExplorer({ segment = null, compact = false }) {
                   <button
                     type="button"
                     onClick={() => stepDestination(-1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/35 text-ivory/85 backdrop-blur-md transition-colors hover:border-gold hover:text-gold"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#D6B36B]/45 bg-white/80 text-[#1F2421] transition-colors hover:border-[#9A7432] hover:bg-[#1F2421] hover:text-[#FAF6EE]"
                     aria-label="Previous destination"
                     title="Previous destination"
                   >
@@ -351,7 +354,7 @@ export default function MapExplorer({ segment = null, compact = false }) {
                   <button
                     type="button"
                     onClick={() => stepDestination(1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/35 text-ivory/85 backdrop-blur-md transition-colors hover:border-gold hover:text-gold"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#D6B36B]/45 bg-white/80 text-[#1F2421] transition-colors hover:border-[#9A7432] hover:bg-[#1F2421] hover:text-[#FAF6EE]"
                     aria-label="Next destination"
                     title="Next destination"
                   >
@@ -372,13 +375,13 @@ export default function MapExplorer({ segment = null, compact = false }) {
                       ? [`${segment.name}`, "Reserves"]
                       : ["A World of", "Wild Places"]
                   }
-                  className="text-3xl leading-[1.06] sm:text-4xl lg:text-5xl text-ivory"
-                  lineClassName="[&:nth-child(2)]:italic [&:nth-child(2)]:text-gold"
+                  className="text-3xl leading-[1.06] sm:text-4xl lg:text-5xl text-[#1F2421]"
+                  lineClassName="[&:nth-child(2)]:italic [&:nth-child(2)]:text-[#9A7432]"
                   testId="map-headline"
                 />
               </div>
 
-              {/* Selected Destination Glass Spotlight Card */}
+              {/* Selected Destination Spotlight Card */}
               <AnimatePresence mode="popLayout">
                 {sel && (
                   <motion.div
@@ -386,7 +389,7 @@ export default function MapExplorer({ segment = null, compact = false }) {
                     initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
-                    className="relative z-10 mt-5 rounded-xl border border-gold/40 bg-black/35 p-4 backdrop-blur-md"
+                    className="relative z-10 mt-5 rounded-xl border border-[#D6B36B]/45 bg-[#F2EBE0]/90 p-4 shadow-[0_6px_20px_rgba(31,36,33,0.06)]"
                     data-testid="map-destination-panel"
                   >
                     <div className="flex items-start gap-3.5">
@@ -394,28 +397,28 @@ export default function MapExplorer({ segment = null, compact = false }) {
                         <img
                           src={img(sel.banner, 240)}
                           alt={sel.name}
-                          className="h-16 w-20 shrink-0 rounded-lg border border-white/20 object-cover"
+                          className="h-16 w-20 shrink-0 rounded-lg border border-[#D6B36B]/40 object-cover"
                         />
                       )}
                       <div className="min-w-0 flex-1">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A7432]">
                           <Compass className="h-3 w-3" /> {sel.country} ·{" "}
                           {Number(sel.lat).toFixed(1)}°N,{" "}
                           {Number(sel.lng).toFixed(1)}°E
                         </span>
-                        <p className="mt-0.5 font-serif text-lg italic text-ivory">
+                        <p className="mt-0.5 font-serif text-lg italic text-[#1F2421]">
                           “{sel.tagline}”
                         </p>
                       </div>
                     </div>
 
-                    <p className="mt-3 line-clamp-3 text-xs sm:text-sm leading-relaxed text-ivory/85">
+                    <p className="mt-3 line-clamp-3 text-xs sm:text-sm leading-relaxed text-[#3F4541]">
                       {sel.description}
                     </p>
 
                     {sel.best_time && (
-                      <p className="mt-3 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] text-gold">
-                        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-gold" />
+                      <p className="mt-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#9A7432]">
+                        <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#9A7432]" />
                         <span>Best Season: {sel.best_time}</span>
                       </p>
                     )}
@@ -425,7 +428,7 @@ export default function MapExplorer({ segment = null, compact = false }) {
                         {sel.wildlife.slice(0, 4).map((w) => (
                           <span
                             key={w}
-                            className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] text-ivory/90"
+                            className="rounded-full border border-[#D6B36B]/40 bg-white/80 px-2.5 py-0.5 text-[10px] font-medium text-[#2F3531]"
                           >
                             {w}
                           </span>
@@ -433,10 +436,10 @@ export default function MapExplorer({ segment = null, compact = false }) {
                       </div>
                     )}
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-white/15 pt-3.5">
+                    <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-[#D6B36B]/30 pt-3.5">
                       <Link
                         to={`/destinations/${sel.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-gold/60 bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-forest transition-transform hover:-translate-y-0.5"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#B68B50] bg-[#D6B36B] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#1F2421] shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[#1F2421] hover:border-[#1F2421] hover:text-[#FAF6EE]"
                         data-testid="map-view-destination-btn"
                       >
                         Explore Destination <ArrowUpRight className="h-3.5 w-3.5" />
@@ -445,7 +448,7 @@ export default function MapExplorer({ segment = null, compact = false }) {
                         <button
                           type="button"
                           onClick={() => setSelected(null)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/35 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ivory/85 hover:border-gold hover:text-gold transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#1F2421]/20 bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2F3531] hover:border-[#9A7432] hover:text-[#9A7432] transition-colors"
                           data-testid="map-view-all-btn"
                         >
                           Show All Places
@@ -459,12 +462,12 @@ export default function MapExplorer({ segment = null, compact = false }) {
               {/* Scrollable Expedition List */}
               <div className="relative z-10 mt-6">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#9A7432]">
                     {sel
                       ? `Curated Expeditions in ${sel.name}`
                       : "Matching Expeditions"}
                   </span>
-                  <span className="rounded-full border border-gold/35 bg-gold/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-gold">
+                  <span className="rounded-full border border-[#D6B36B]/50 bg-[#F2EBE0] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#9A7432]">
                     {list.length}
                   </span>
                 </div>
@@ -488,18 +491,10 @@ export default function MapExplorer({ segment = null, compact = false }) {
             </div>
           </div>
 
-          {/* ── RIGHT COLUMN: 70% Opacity Glassmorphic Interactive Map Stage ── */}
+          {/* ── RIGHT COLUMN: Light Warm Ivory Interactive Map Stage ── */}
           <div className="min-w-0 lg:col-span-7">
-            <div className="relative overflow-hidden rounded-2xl border border-gold/40 bg-[#0d1d16] p-5 text-ivory shadow-[0_28px_80px_rgba(0,0,0,0.65),inset_0_1px_2px_rgba(255,255,255,0.35)] sm:p-7">
-              <img
-                src={backdropImage}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-30"
-              />
-              {/* 70% Opacity Frosted Glass Layer */}
-              <div className="pointer-events-none absolute inset-0 bg-forest/70 backdrop-blur-xl" />
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-gold/80 to-transparent" />
+            <div className="relative overflow-hidden rounded-2xl border border-[#D6B36B]/55 bg-[#FAF6EE]/95 p-5 text-[#1F2421] shadow-[0_28px_80px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl sm:p-7">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#D6B36B] to-transparent" />
 
               <div className="relative z-10">
                 <Reveal y={16}>
@@ -512,11 +507,11 @@ export default function MapExplorer({ segment = null, compact = false }) {
                   />
                 </Reveal>
 
-                <p className="mt-3 text-center text-[11px] text-ivory/70">
+                <p className="mt-3 text-center text-[11px] text-[#555B57]">
                   Masai Mara is shown in the Kenya inset (East Africa) — click any glowing pin or destination pill below to zoom in.
                 </p>
 
-                {/* Interactive Glassmorphic Destination Chips */}
+                {/* Interactive Light Destination Chips */}
                 <div
                   className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:justify-center"
                   data-lenis-prevent
@@ -526,10 +521,10 @@ export default function MapExplorer({ segment = null, compact = false }) {
                       type="button"
                       onClick={() => setSelected(null)}
                       aria-pressed={!selected}
-                      className={`flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold tracking-wide backdrop-blur-md transition-all ${
+                      className={`flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold tracking-wide transition-all ${
                         !selected
-                          ? "border-gold bg-gold text-forest shadow-[0_6px_20px_rgba(182,139,80,0.4)]"
-                          : "border-white/25 bg-black/35 text-ivory/85 hover:border-gold/70"
+                          ? "border-[#1F2421] bg-[#1F2421] text-[#FAF6EE] shadow-[0_6px_18px_rgba(31,36,33,0.22)]"
+                          : "border-[#D6B36B]/45 bg-white/80 text-[#2F3531] hover:border-[#9A7432] hover:text-[#9A7432]"
                       }`}
                     >
                       All ({visibleDestinations.length})
@@ -547,21 +542,21 @@ export default function MapExplorer({ segment = null, compact = false }) {
                         onClick={() => toggle(d.id)}
                         aria-pressed={isActive}
                         data-testid={`map-chip-${d.id}`}
-                        className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium tracking-wide backdrop-blur-md transition-all ${
+                        className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium tracking-wide transition-all ${
                           isActive
-                            ? "border-gold bg-gold text-forest font-semibold shadow-[0_6px_20px_rgba(182,139,80,0.45)]"
+                            ? "border-[#1F2421] bg-[#1F2421] text-[#FAF6EE] font-semibold shadow-[0_6px_18px_rgba(31,36,33,0.25)]"
                             : inScope
-                            ? "border-gold/45 bg-black/40 text-ivory hover:border-gold"
-                            : "border-white/15 bg-black/20 text-ivory/45 hover:border-white/35 hover:text-ivory/80"
+                            ? "border-[#D6B36B]/55 bg-white/85 text-[#1F2421] hover:border-[#9A7432]"
+                            : "border-[#1F2421]/10 bg-[#F2EBE0]/65 text-[#1F2421]/45 hover:border-[#D6B36B]/50 hover:text-[#1F2421]/80"
                         }`}
                       >
                         <MapPin
                           className={`h-3.5 w-3.5 ${
                             isActive
-                              ? "text-forest"
+                              ? "text-[#D6B36B]"
                               : inScope
-                              ? "text-gold"
-                              : "text-ivory/40"
+                              ? "text-[#9A7432]"
+                              : "text-[#1F2421]/35"
                           }`}
                         />
                         <span>{d.name}</span>
@@ -569,8 +564,8 @@ export default function MapExplorer({ segment = null, compact = false }) {
                           <span
                             className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold ${
                               isActive
-                                ? "bg-forest/20 text-forest"
-                                : "bg-gold/20 text-gold"
+                                ? "bg-[#D6B36B]/25 text-[#D6B36B]"
+                                : "bg-[#F2EBE0] text-[#9A7432]"
                             }`}
                           >
                             {count}

@@ -1,54 +1,61 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
-import { Logo } from "@/components/sv/Logo";
+import { useCatalog } from "@/context/CatalogContext";
+import { HOME_DEFAULT } from "@/data/site";
+import { img } from "@/lib/sv";
 import { scrollToTop, scrollToEl } from "@/hooks/useLenis";
 
 const PUBLIC_URL = (import.meta.env.BASE_URL || "").replace(/\/$/, "");
+const LUXURY_EASE = [0.16, 1, 0.3, 1];
+const LUXURY_EASE_CSS = "cubic-bezier(0.16, 1, 0.3, 1)";
 
-// Seven travel segments arranged in a symmetric 4-3-2-1-2-3-4 hierarchy
-// with WILDLIFE (1) highlighted at the center and matching pairs radiating outward
+// Seven travel segments with Wildlife as the primary signature centrepiece
 const SLICES = [
   {
     id: "adventure",
     name: "Nature & Adventure",
     title: "NATURE & ADVENTURE",
     subtitle: "High-Altitude Trails & Passes",
+    description:
+      "Guided Himalayan trails, scenic mountain passes, and raw wilderness camps crafted for unhurried outdoor exploration.",
     gif: `${PUBLIC_URL}/assets/segments/nature_adventure_home.gif`,
     poster: `${PUBLIC_URL}/assets/segments/nature_adventure_home.jpeg`,
-    code: "04",
-    rank: 4,
+    objectPosition: "50% 42%",
   },
   {
     id: "corporate",
     name: "Corporate MICE",
     title: "CORPORATE MICE",
     subtitle: "Off-sites & Leadership Retreats",
-    gif: `${PUBLIC_URL}/assets/segments/corporate_trip.gif`,
+    description:
+      "Seamless executive off-sites and incentive retreats in serene nature lodges designed for focus, bonding, and clarity.",
+    video: `${PUBLIC_URL}/assets/segments/corporate_hero.mp4`,
     poster: `${PUBLIC_URL}/assets/segments/corporate_home.jpg`,
-    code: "03",
-    rank: 3,
+    objectPosition: "50% 45%",
   },
   {
     id: "leisure",
     name: "Leisure",
     title: "LEISURE",
     subtitle: "Slow Travel & Private Villas",
+    description:
+      "Unhurried private getaways, handpicked boutique estates, and bespoke family escapes curated around your pace.",
     gif: `${PUBLIC_URL}/assets/segments/leisure_trip.gif`,
     poster: `${PUBLIC_URL}/assets/segments/leisure_home.jpeg`,
-    code: "02",
-    rank: 2,
+    objectPosition: "50% 48%",
   },
   {
     id: "wildlife",
     name: "Wildlife",
     title: "WILDLIFE",
     subtitle: "Private Safaris & Reserves",
-    gif: `${PUBLIC_URL}/assets/segments/hero_vdo.gif`,
+    description:
+      "Naturalist-led private safaris across India's iconic tiger reserves and East Africa's savannah, timed to the rhythm of the wild.",
+    video: `${PUBLIC_URL}/assets/segments/wildlife_hero.mp4`,
     poster: `${PUBLIC_URL}/assets/segments/wildlife_home.jpg`,
-    code: "01",
-    rank: 1,
+    objectPosition: "55% 40%",
     isCenter: true,
   },
   {
@@ -56,469 +63,575 @@ const SLICES = [
     name: "Spiritual",
     title: "SPIRITUAL",
     subtitle: "Sacred Ghats & Ashrams",
+    description:
+      "Quiet pilgrimage journeys, sacred river evenings, and restorative Himalayan retreats shaped with depth and stillness.",
     gif: `${PUBLIC_URL}/assets/segments/spiritual_home.gif`,
     poster: `${PUBLIC_URL}/assets/segments/spiritual_home.jpg`,
-    code: "02",
-    rank: 2,
+    objectPosition: "50% 44%",
   },
   {
     id: "school",
     name: "School Trips",
     title: "SCHOOL TRIPS",
     subtitle: "Educational Field Expeditions",
-    gif: `${PUBLIC_URL}/assets/segments/school_trip_home.gif`,
+    description:
+      "Safe, structured outdoor expeditions with certified educators that turn nature reserves and heritage sites into living classrooms.",
+    video: `${PUBLIC_URL}/assets/segments/school_hero.mp4`,
     poster: `${PUBLIC_URL}/assets/segments/schooltrip_home.jpg`,
-    code: "03",
-    rank: 3,
+    objectPosition: "50% 45%",
   },
   {
     id: "culture",
     name: "Culture & Heritage",
     title: "CULTURE & HERITAGE",
     subtitle: "Forts, Folklore & Artisans",
+    description:
+      "Timeless royal forts, living artisan traditions, and intimate cultural evenings curated across historic heritage estates.",
     gif: `${PUBLIC_URL}/assets/segments/heritage.gif`,
     poster: `${PUBLIC_URL}/assets/segments/heritage_home.jpg`,
-    code: "04",
-    rank: 4,
+    objectPosition: "50% 40%",
   },
 ];
 
 const NAV_LINKS = [
   { label: "Home", to: "/" },
-  { label: "Category", to: "/#category", selector: '[data-testid="segments-showcase"]' },
-  { label: "Destination", to: "/destinations" },
+  { label: "Destinations", to: "/destinations" },
   { label: "Packages", to: "/packages" },
   { label: "Gallery", to: "/gallery" },
   { label: "Blog", to: "/blog" },
   { label: "Reviews", to: "/reviews" },
   { label: "Contact Us", to: "/contact" },
-  { label: "About Us", to: "/#about", selector: '[data-testid="why-section"]' },
-  { label: "Philosophy", to: "/#philosophy", selector: '[data-testid="brand-story"]' },
-  { label: "FAQ", to: "/#faq", selector: '[data-testid="faq-section"]' },
-  { label: "Plan Your Journey", to: "/contact", cta: true },
 ];
 
 export default function Hero({ segments, active, onSelect }) {
-  const [hoveredIndex, setHoveredIndex] = useState(null);
+  const [hoveredId, setHoveredId] = useState(null);
+  const [activatedGifs, setActivatedGifs] = useState(() => new Set());
+  const [loadedGifs, setLoadedGifs] = useState(() => new Set());
+  const sectionRef = useRef(null);
+  const rafRef = useRef(null);
+  const prefersReducedMotion = useReducedMotion();
+  const { status } = useCatalog() || {};
 
   const activeId = active?.id || null;
 
-  const handleSelect = (id) => {
-    if (onSelect) onSelect(id);
-  };
+  // Build dynamic backend-driven segments list with Wildlife (or centre item) promoted to 01
+  const visibleSlices = useMemo(() => {
+    let raw = SLICES;
+    if (status === "loading" && (!segments || segments.length === 0)) {
+      return [];
+    }
+    if (Array.isArray(segments) && (segments.length > 0 || status === "ready")) {
+      const byId = new Map(segments.map((s) => [s.id, s]));
+      const matched = SLICES.filter((sl) => byId.has(sl.id)).map((sl) => ({
+        ...sl,
+        description: byId.get(sl.id)?.description || sl.description,
+      }));
+      const knownIds = new Set(SLICES.map((sl) => sl.id));
+      const extras = segments
+        .filter((s) => !knownIds.has(s.id))
+        .map((s) => ({
+          id: s.id,
+          name: s.name || s.label,
+          title: (s.name || s.label || s.id).toUpperCase(),
+          subtitle: s.accent || s.headline || "",
+          description: s.description || "",
+          gif: s.image,
+          poster: s.image,
+          objectPosition: "50% 45%",
+        }));
+      raw = [...matched, ...extras];
+    }
+    if (raw.length === 0) return [];
 
-  const handleHomeClick = (e) => {
-    if (e) e.preventDefault();
-    setHoveredIndex(null);
+    // Promote wildlife (or the middle slice) to position 01 for clean top-to-bottom editorial indexing
+    const primaryIdx = raw.findIndex((s) => s.id === "wildlife");
+    const centerIdx = primaryIdx !== -1 ? primaryIdx : Math.floor(raw.length / 2);
+    const ordered = [
+      raw[centerIdx],
+      ...raw.slice(0, centerIdx),
+      ...raw.slice(centerIdx + 1),
+    ];
+
+    return ordered.map((sl, idx) => ({
+      ...sl,
+      isCenter: idx === 0,
+      code: String(idx + 1).padStart(2, "0"),
+    }));
+  }, [segments, status]);
+
+  const primarySlice = visibleSlices[0] || null;
+
+  // Active full-screen segment: hovered > selected > primary (Wildlife)
+  const displaySlice = useMemo(() => {
+    if (visibleSlices.length === 0) return null;
+    if (hoveredId) {
+      const found = visibleSlices.find((s) => s.id === hoveredId);
+      if (found) return found;
+    }
     if (activeId) {
-      if (onSelect) onSelect(null);
-      window.dispatchEvent(new Event("sv:reset-home"));
-      scrollToTop();
-    } else {
-      const storyEl = document.querySelector('[data-testid="brand-story"]');
-      if (window.scrollY < 100 && storyEl) {
-        scrollToEl(storyEl, 0);
-      } else {
-        scrollToTop();
-      }
+      const found = visibleSlices.find((s) => s.id === activeId);
+      if (found) return found;
     }
-  };
+    return primarySlice;
+  }, [visibleSlices, hoveredId, activeId, primarySlice]);
 
-  const handleNavClick = (e, link) => {
-    if (link.to === "/") {
-      handleHomeClick(e);
-      return;
+  // Activate only the currently displayed segment's GIF on-demand
+  useEffect(() => {
+    const targetId = displaySlice?.id;
+    if (!targetId || prefersReducedMotion) return;
+    setActivatedGifs((prev) => {
+      if (prev.has(targetId)) return prev;
+      const next = new Set(prev);
+      next.add(targetId);
+      return next;
+    });
+  }, [displaySlice?.id, prefersReducedMotion]);
+
+  // Clean up any pending parallax animation frame on unmount
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const navLinks = useMemo(() => {
+    if (status === "ready" && visibleSlices.length === 0) {
+      return NAV_LINKS.filter((l) => l.to !== "/#category");
     }
-    if (link.selector) {
-      e.preventDefault();
-      setHoveredIndex(null);
+    return NAV_LINKS;
+  }, [status, visibleSlices.length]);
+
+  const markGifLoaded = useCallback((id) => {
+    setLoadedGifs((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
+
+  // Controlled CSS-variable parallax — updates DOM without React re-renders
+  const handlePointerMove = useCallback(
+    (e) => {
+      if (prefersReducedMotion || e.pointerType === "touch") return;
+      const el = sectionRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(() => {
+        el.style.setProperty("--hero-px", nx.toFixed(3));
+        el.style.setProperty("--hero-py", ny.toFixed(3));
+      });
+    },
+    [prefersReducedMotion]
+  );
+
+  const handlePointerLeaveSection = useCallback(() => {
+    setHoveredId(null);
+    const el = sectionRef.current;
+    if (!el) return;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    el.style.setProperty("--hero-px", "0");
+    el.style.setProperty("--hero-py", "0");
+  }, []);
+
+  const handleSelect = useCallback(
+    (id) => {
+      if (onSelect) onSelect(id);
+    },
+    [onSelect]
+  );
+
+  const handleHomeClick = useCallback(
+    (e) => {
+      if (e) e.preventDefault();
+      setHoveredId(null);
       if (activeId) {
         if (onSelect) onSelect(null);
         window.dispatchEvent(new Event("sv:reset-home"));
-        setTimeout(() => {
+        scrollToTop();
+      } else {
+        const storyEl = document.querySelector('[data-testid="brand-story"]');
+        if (window.scrollY < 100 && storyEl) {
+          scrollToEl(storyEl, 0);
+        } else {
+          scrollToTop();
+        }
+      }
+    },
+    [activeId, onSelect]
+  );
+
+  const handleNavClick = useCallback(
+    (e, link) => {
+      if (link.to === "/") {
+        handleHomeClick(e);
+        return;
+      }
+      if (link.selector) {
+        e.preventDefault();
+        setHoveredId(null);
+        if (activeId) {
+          if (onSelect) onSelect(null);
+          window.dispatchEvent(new Event("sv:reset-home"));
+          setTimeout(() => {
+            const el = document.querySelector(link.selector);
+            if (el) scrollToEl(el, -70);
+          }, 120);
+        } else {
           const el = document.querySelector(link.selector);
           if (el) scrollToEl(el, -70);
-        }, 120);
-      } else {
-        const el = document.querySelector(link.selector);
-        if (el) scrollToEl(el, -70);
+        }
       }
-    }
-  };
+    },
+    [activeId, handleHomeClick, onSelect]
+  );
+
+  const isLoading = status === "loading" && visibleSlices.length === 0;
+  const isEmpty = status === "ready" && visibleSlices.length === 0;
 
   return (
     <section
-      className="relative h-[100svh] min-h-[580px] w-full overflow-hidden bg-[#0A1410] select-none"
+      ref={sectionRef}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeaveSection}
+      className="relative h-[100svh] min-h-[600px] max-h-[960px] sm:max-h-none w-full overflow-hidden bg-[#10251B] select-none"
+      style={{ "--hero-px": 0, "--hero-py": 0 }}
       data-testid="home-hero"
     >
       {/* ==========================================
-          SEVEN VERTICAL ACCORDION SLICES (FULL 100svh)
+          LOADING / EMPTY / FULL-SCREEN HERO
       ========================================== */}
-      <div className="relative flex h-full w-full flex-col sm:flex-row">
-        {SLICES.map((slice, index) => {
-          const isHovered = hoveredIndex === index;
-          const isAnyHovered = hoveredIndex !== null;
-          const isSelected = activeId === slice.id;
-          const isActiveSlice = isHovered || isSelected;
-          const isCenterDefault =
-            Boolean(slice.isCenter) && !isAnyHovered && !activeId;
+      {isLoading ? (
+        <div
+          className="relative h-full w-full bg-gradient-to-b from-[#10251B] via-[#193326]/70 to-[#10251B] animate-pulse"
+          aria-busy="true"
+          aria-label="Loading travel categories"
+        />
+      ) : isEmpty ? (
+        <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#10251B]">
+          <img
+            src={img(HOME_DEFAULT.image, 2000)}
+            alt={HOME_DEFAULT.eyebrow}
+            fetchPriority="high"
+            className="absolute inset-0 h-full w-full object-cover opacity-60"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#10251B] via-[#10251B]/45 to-[#10251B]/60" />
+          <div className="relative z-10 max-w-3xl px-6 text-center text-[#F7F1E5] pb-20">
+            <p className="font-['Inter',sans-serif] text-[11px] uppercase tracking-[0.3em] text-[#D6B36B]">
+              {HOME_DEFAULT.eyebrow}
+            </p>
+            <h1 className="mt-4 font-['Cinzel',serif] text-4xl sm:text-6xl lg:text-7xl leading-[1.06] tracking-[0.06em] text-[#F7F1E5]">
+              {HOME_DEFAULT.lines.join(" ")}
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl font-['Inter',sans-serif] text-sm sm:text-base text-[#F7F1E5]/80">
+              {HOME_DEFAULT.description}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* ── COMPLETE FULL-SCREEN BACKGROUND MEDIA (100% WIDTH & HEIGHT) ── */}
+          <div
+            className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden transform-gpu"
+            style={{
+              transform: !prefersReducedMotion
+                ? "translate3d(calc(var(--hero-px, 0) * -6px), calc(var(--hero-py, 0) * -4px), 0)"
+                : "translate3d(0, 0, 0)",
+              transition: `transform 0.9s ${LUXURY_EASE_CSS}`,
+            }}
+          >
+            {visibleSlices.map((slice) => {
+              const isCurrent = displaySlice?.id === slice.id;
+              const hasMotionMedia = Boolean(slice.video || slice.gif);
+              const shouldMountMotion =
+                hasMotionMedia &&
+                !prefersReducedMotion &&
+                activatedGifs.has(slice.id);
+              const isMotionReady = shouldMountMotion && loadedGifs.has(slice.id);
+              const showKenBurns =
+                !prefersReducedMotion && isCurrent && !isMotionReady;
 
-          // Symmetric 4 - 3 - 2 - 1 - 2 - 3 - 4 traits by rank (1 = Center Wildlife)
-          const defaultFlexByRank = {
-            1: "1.45",
-            2: "1.14",
-            3: "0.98",
-            4: "0.86",
-          };
-          const defaultFilterByRank = {
-            1: "blur(0.6px) brightness(1.02)",
-            2: "blur(1.7px) brightness(0.90)",
-            3: "blur(2.4px) brightness(0.82)",
-            4: "blur(3.1px) brightness(0.74)",
-          };
-          const defaultScaleByRank = {
-            1: 1.06,
-            2: 1,
-            3: 0.96,
-            4: 0.92,
-          };
-
-          let flexVal = defaultFlexByRank[slice.rank] || "1";
-          if (isHovered) {
-            flexVal = "3.4";
-          } else if (isAnyHovered) {
-            flexVal = "0.68";
-          } else if (isSelected) {
-            flexVal = "2.4";
-          }
-
-          return (
-            <div
-              key={slice.id}
-              onClick={() => handleSelect(slice.id)}
-              onMouseEnter={() => setHoveredIndex(index)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              className="group relative h-full cursor-pointer overflow-hidden border-b sm:border-b-0 border-[#E5B85B]/30 transform-gpu"
-              style={{
-                flex: flexVal,
-                transition:
-                  "flex 0.85s cubic-bezier(0.16, 1, 0.3, 1), filter 0.7s cubic-bezier(0.16, 1, 0.3, 1)",
-                willChange: "flex",
-              }}
-              data-testid={`hero-slice-${slice.id}`}
-            >
-              {/* ── Background Media with Seamless Crossfade ── */}
-              <div className="absolute inset-0 h-full w-full overflow-hidden">
-                {/* Poster Image */}
-                <img
-                  src={slice.poster}
-                  alt={slice.name}
-                  className="absolute inset-0 h-full w-full object-cover transform-gpu"
-                  style={{
-                    transform: isActiveSlice
-                      ? "scale(1.07)"
-                      : isCenterDefault
-                      ? "scale(1.05)"
-                      : "scale(1.03)",
-                    filter: isActiveSlice
-                      ? "blur(0px) brightness(1)"
-                      : isAnyHovered
-                      ? "blur(3px) brightness(0.72)"
-                      : defaultFilterByRank[slice.rank] ||
-                        "blur(2.2px) brightness(0.88)",
-                    transition:
-                      "transform 1.1s cubic-bezier(0.16, 1, 0.3, 1), filter 0.75s cubic-bezier(0.16, 1, 0.3, 1)",
-                  }}
-                />
-
-                {/* Animated GIF — kept mounted for zero-flicker smooth crossfade on hover */}
-                <img
-                  src={slice.gif}
-                  alt={slice.name}
-                  loading="eager"
-                  className="absolute inset-0 h-full w-full object-cover transform-gpu pointer-events-none"
-                  style={{
-                    opacity: isActiveSlice ? 1 : 0,
-                    transform: isActiveSlice ? "scale(1.04)" : "scale(1.1)",
-                    transition:
-                      "opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), transform 1.2s cubic-bezier(0.16, 1, 0.3, 1)",
-                  }}
-                />
-
-                {/* Cinematic Multi-Stop Scrim for Perfect Typography Legibility */}
+              return (
                 <div
-                  className="absolute inset-0 pointer-events-none"
+                  key={slice.id}
+                  className="absolute inset-0 h-full w-full overflow-hidden transform-gpu"
                   style={{
-                    background: isActiveSlice
-                      ? "linear-gradient(to top, rgba(8,18,14,0.82) 0%, rgba(8,18,14,0.18) 42%, rgba(8,18,14,0.08) 100%)"
-                      : isAnyHovered
-                      ? "linear-gradient(to bottom, rgba(8,18,14,0.45) 0%, rgba(8,18,14,0.52) 50%, rgba(8,18,14,0.62) 100%)"
-                      : isCenterDefault
-                      ? "radial-gradient(ellipse at center, rgba(243,208,120,0.08) 0%, rgba(10,20,16,0.22) 75%), linear-gradient(to bottom, rgba(10,20,16,0.18) 0%, rgba(10,20,16,0.14) 50%, rgba(10,20,16,0.38) 100%)"
-                      : "radial-gradient(ellipse at center, rgba(10,20,16,0.34) 0%, rgba(10,20,16,0.18) 70%), linear-gradient(to bottom, rgba(10,20,16,0.28) 0%, rgba(10,20,16,0.22) 50%, rgba(10,20,16,0.44) 100%)",
-                    transition: "background 0.7s cubic-bezier(0.16, 1, 0.3, 1)",
-                  }}
-                />
-
-                {/* Center Slice Subtle Gold Highlight Frame (Left + Right + Top Glow) */}
-                {slice.isCenter && (
-                  <>
-                    <div
-                      className="pointer-events-none absolute inset-y-0 left-0 w-[1.5px] transition-opacity duration-700"
-                      style={{
-                        opacity: isCenterDefault || isActiveSlice ? 1 : 0.35,
-                        background:
-                          "linear-gradient(to bottom, rgba(243,208,120,0.35), rgba(243,208,120,0.95), rgba(243,208,120,0.35))",
-                        boxShadow: "0 0 12px rgba(243,208,120,0.55)",
-                      }}
-                    />
-                    <div
-                      className="pointer-events-none absolute top-0 inset-x-0 h-[2px] transition-opacity duration-700"
-                      style={{
-                        opacity: isCenterDefault || isActiveSlice ? 1 : 0,
-                        background:
-                          "linear-gradient(to right, transparent, #F3D078, transparent)",
-                        boxShadow: "0 0 14px rgba(243,208,120,0.75)",
-                      }}
-                    />
-                  </>
-                )}
-
-                {/* Refined Champagne-Gold Vertical Hairline Divider */}
-                <div
-                  className="pointer-events-none absolute inset-y-0 right-0 w-[1.5px] transition-opacity duration-700"
-                  style={{
-                    background:
-                      isActiveSlice || isCenterDefault
-                        ? "linear-gradient(to bottom, rgba(243,208,120,0.35), rgba(243,208,120,0.95), rgba(243,208,120,0.35))"
-                        : "linear-gradient(to bottom, rgba(216,198,165,0.2), rgba(229,184,91,0.65), rgba(216,198,165,0.2))",
-                    boxShadow:
-                      isActiveSlice || isCenterDefault
-                        ? "0 0 12px rgba(243,208,120,0.55)"
-                        : "none",
-                  }}
-                />
-              </div>
-
-              {/* ==========================================
-                  INITIAL STATE: Uniform Luxury Engraved Vertical Title
-                  (4-3-2-1-2-3-4 symmetry with Center Wildlife subtly highlighted)
-              ========================================== */}
-              <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.85,
-                  delay: 0.06 * Math.abs(index - 3),
-                  ease: [0.16, 1, 0.3, 1],
-                }}
-                className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center pb-14"
-              >
-                <div
-                  className="flex flex-col items-center justify-center transform-gpu"
-                  style={{
-                    opacity: isActiveSlice
-                      ? 0
-                      : isAnyHovered
-                      ? 0.6
-                      : isCenterDefault
-                      ? 1
-                      : 0.92 - (slice.rank - 1) * 0.05,
-                    transform: isActiveSlice
-                      ? "translateY(-12px) scale(0.95)"
-                      : `translateY(0px) scale(${
-                          defaultScaleByRank[slice.rank] || 1
-                        })`,
-                    transition:
-                      "opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.65s cubic-bezier(0.16, 1, 0.3, 1)",
+                    opacity: isCurrent ? 1 : 0,
+                    zIndex: isCurrent ? 2 : 1,
+                    transition: `opacity 0.75s ${LUXURY_EASE_CSS}`,
                   }}
                 >
-                  {/* Top Architectural Rank Numeral (04 - 03 - 02 - 01 - 02 - 03 - 04) & Gold Hairline */}
-                  <span
-                    className={`hidden sm:block font-serif italic tracking-[0.22em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)] ${
-                      isCenterDefault
-                        ? "text-xs font-semibold text-[#F3D078]"
-                        : "text-[11px] text-[#F3D078]/85"
+                  {/* Full-screen Poster Image */}
+                  <img
+                    src={slice.poster}
+                    alt={slice.name}
+                    loading={slice.isCenter || isCurrent ? "eager" : "lazy"}
+                    decoding="async"
+                    fetchPriority={slice.isCenter ? "high" : "low"}
+                    className={`absolute inset-0 h-full w-full object-cover transform-gpu ${
+                      showKenBurns ? "hero-kenburns" : ""
                     }`}
-                  >
-                    {slice.code}
-                  </span>
-                  <span
-                    className={`hidden sm:block my-2.5 w-[1px] bg-gradient-to-b from-[#F3D078] via-[#F3D078]/45 to-transparent ${
-                      isCenterDefault ? "h-7 lg:h-8" : "h-5 lg:h-6"
-                    }`}
+                    style={{
+                      objectPosition: slice.objectPosition || "50% 45%",
+                      transform: showKenBurns
+                        ? undefined
+                        : isCurrent
+                        ? "scale(1.03)"
+                        : "scale(1.06)",
+                      transition: `transform 1.1s ${LUXURY_EASE_CSS}`,
+                    }}
                   />
 
-                  {/* Uniform Engraved Luxury Vertical Title */}
-                  <span
-                    className="font-['Cinzel',serif] text-base sm:text-lg md:text-xl lg:text-[22px] xl:text-[25px] font-semibold uppercase tracking-[0.26em] lg:tracking-[0.3em] whitespace-nowrap sm:[writing-mode:vertical-rl] select-none"
+                  {/* Full-screen Video or Animated GIF — loaded on-demand, crossfades smoothly once ready */}
+                  {shouldMountMotion &&
+                    (slice.video ? (
+                      <video
+                        src={slice.video}
+                        poster={slice.poster}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        preload="auto"
+                        aria-hidden="true"
+                        onLoadedData={() => markGifLoaded(slice.id)}
+                        onCanPlay={() => markGifLoaded(slice.id)}
+                        className="absolute inset-0 h-full w-full object-cover transform-gpu"
+                        style={{
+                          objectPosition: slice.objectPosition || "50% 45%",
+                          opacity: isCurrent && isMotionReady ? 1 : 0,
+                          transform:
+                            isCurrent && isMotionReady
+                              ? "scale(1.02)"
+                              : "scale(1.06)",
+                          transition: `opacity 0.65s ${LUXURY_EASE_CSS}, transform 1.2s ${LUXURY_EASE_CSS}`,
+                        }}
+                      />
+                    ) : (
+                      <img
+                        src={slice.gif}
+                        alt=""
+                        aria-hidden="true"
+                        decoding="async"
+                        onLoad={() => markGifLoaded(slice.id)}
+                        className="absolute inset-0 h-full w-full object-cover transform-gpu"
+                        style={{
+                          objectPosition: slice.objectPosition || "50% 45%",
+                          opacity: isCurrent && isMotionReady ? 1 : 0,
+                          transform:
+                            isCurrent && isMotionReady
+                              ? "scale(1.02)"
+                              : "scale(1.06)",
+                          transition: `opacity 0.65s ${LUXURY_EASE_CSS}, transform 1.2s ${LUXURY_EASE_CSS}`,
+                        }}
+                      />
+                    ))}
+                </div>
+              );
+            })}
+
+            {/* Left Editorial Scrim + Bottom Legibility Scrim — leaves centre & right crystal clear */}
+            <div
+              className="absolute inset-0 z-[3] pointer-events-none"
+              style={{
+                background:
+                  "linear-gradient(to right, rgba(16,37,27,0.72) 0%, rgba(16,37,27,0.34) 18%, rgba(16,37,27,0.06) 36%, rgba(16,37,27,0) 54%), linear-gradient(to top, rgba(16,37,27,0.78) 0%, rgba(16,37,27,0.18) 26%, rgba(16,37,27,0) 52%)",
+              }}
+            />
+          </div>
+
+          {/* ── TOP-LEFT COMPACT SEGMENT LIST + BOTTOM-CENTER EDITORIAL TEXT ── */}
+          <div className="relative z-10 h-full w-full">
+            {/* Full-Screen Clickable Backdrop Canvas */}
+            <div
+              onClick={() => {
+                if (displaySlice) handleSelect(displaySlice.id);
+              }}
+              className="absolute inset-0 cursor-pointer"
+              aria-hidden="true"
+            />
+
+            {/* Top-Left: Ultra-Compact Text-Only Segment List */}
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.7, ease: LUXURY_EASE }}
+              className="absolute top-5 sm:top-6 md:top-7 left-4 sm:left-6 md:left-8 lg:left-10 z-20 flex flex-col items-start"
+              onMouseLeave={() => setHoveredId(null)}
+            >
+              <div className="flex flex-col items-start gap-0.5">
+                {visibleSlices.map((slice) => {
+                  const isCurrent = displaySlice?.id === slice.id;
+                  const isSelected = activeId === slice.id;
+
+                  return (
+                    <button
+                      key={slice.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      data-testid={`hero-slice-${slice.id}`}
+                      onMouseEnter={() => setHoveredId(slice.id)}
+                      onFocus={() => setHoveredId(slice.id)}
+                      onClick={() => handleSelect(slice.id)}
+                      className="group flex items-center gap-1.5 py-0.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D6B36B] rounded-sm"
+                    >
+                      {/* Compact Gold Active Dash */}
+                      <span
+                        aria-hidden="true"
+                        className="h-[1px] transition-all duration-300"
+                        style={{
+                          width: isCurrent ? "16px" : "6px",
+                          backgroundColor: isCurrent
+                            ? "#D6B36B"
+                            : "rgba(214, 179, 107, 0.45)",
+                          boxShadow: isCurrent
+                            ? "0 0 8px rgba(214, 179, 107, 0.65)"
+                            : "none",
+                          transitionTimingFunction: LUXURY_EASE_CSS,
+                        }}
+                      />
+
+                      {/* Compact Italic Numeral */}
+                      <span
+                        className={`font-['Cormorant_Garamond',serif] italic text-[11px] tracking-[0.14em] transition-colors duration-300 ${
+                          isCurrent
+                            ? "font-semibold text-[#D6B36B]"
+                            : "font-medium text-[#D6B36B]/75 group-hover:text-[#D6B36B]"
+                        }`}
+                      >
+                        {slice.code}
+                      </span>
+
+                      {/* Ultra-Compact Segment Title */}
+                      <span
+                        className={`font-['Cinzel',serif] text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.16em] transition-all duration-300 ${
+                          isCurrent
+                            ? "text-[#FAF6EE] translate-x-0.5"
+                            : "text-[#F7F1E5]/75 group-hover:text-[#FAF6EE] group-hover:translate-x-0.5"
+                        }`}
+                        style={{
+                          textShadow: isCurrent
+                            ? "0 1px 8px rgba(10,22,16,0.95), 0 0 10px rgba(214,179,107,0.35)"
+                            : "0 1px 5px rgba(10,22,16,0.92)",
+                        }}
+                      >
+                        {slice.title}
+                      </span>
+
+                      <ArrowUpRight
+                        className={`h-3 w-3 text-[#D6B36B] transition-all duration-300 ${
+                          isCurrent
+                            ? "opacity-90 translate-x-0.5"
+                            : "opacity-0 group-hover:opacity-90 group-hover:translate-x-0.5"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Subtle Interaction Hint */}
+              <p className="mt-1.5 font-['Inter',sans-serif] text-[10px] tracking-[0.08em] text-[#D6B36B]/85 drop-shadow-[0_1px_4px_rgba(10,22,16,0.9)]">
+                Click to explore
+              </p>
+            </motion.div>
+
+            {/* Bottom-Center: Active Segment Editorial Content (70% Opacity) */}
+            {displaySlice && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-20 sm:bottom-24 md:bottom-[74px] lg:bottom-[80px] z-10 flex justify-center px-6">
+                <motion.div
+                  key={displaySlice.id}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 0.7, y: 0 }}
+                  transition={{ duration: 0.55, ease: LUXURY_EASE }}
+                  className="flex w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-4xl flex-col items-center text-center text-[#F7F1E5]"
+                >
+                  <h2
+                    className="font-['Cinzel',serif] text-2xl sm:text-3xl md:text-4xl lg:text-[44px] font-semibold tracking-[0.16em] uppercase leading-[1.08]"
                     style={{
-                      backgroundImage: isCenterDefault
-                        ? "linear-gradient(90deg, #FFFFFF 0%, #FFF6DF 35%, #F3D078 70%, #FFFFFF 100%)"
-                        : "linear-gradient(90deg, #FFFFFF 0%, #FDF8EE 38%, #F3D9A4 72%, #FFFDF9 100%)",
+                      backgroundImage:
+                        "linear-gradient(180deg, #FAF6EE 0%, #F7F1E5 58%, #D6B36B 100%)",
                       WebkitBackgroundClip: "text",
                       backgroundClip: "text",
                       color: "transparent",
-                      WebkitTextStroke: isCenterDefault
-                        ? "0.55px rgba(243, 208, 120, 0.8)"
-                        : "0.45px rgba(255, 250, 240, 0.65)",
-                      filter: isCenterDefault
-                        ? "drop-shadow(0 2px 5px rgba(0, 0, 0, 0.92)) drop-shadow(0 8px 24px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 18px rgba(243, 208, 120, 0.45))"
-                        : "drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9)) drop-shadow(0 8px 22px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 14px rgba(243, 208, 120, 0.22))",
+                      filter: "drop-shadow(0 2px 14px rgba(16,37,27,0.9))",
                     }}
                   >
-                    {slice.title}
-                  </span>
+                    {displaySlice.title}
+                  </h2>
 
-                  {/* Bottom Gold Diamond & Hairline Ornament (Desktop/Tablet) */}
-                  <span className="hidden sm:block mt-2.5 h-5 lg:h-6 w-[1px] bg-gradient-to-t from-[#F3D078]/80 via-[#F3D078]/40 to-transparent" />
-                  <span className="hidden sm:block h-1.5 w-1.5 rotate-45 border border-[#F3D078]/80 shadow-[0_0_8px_rgba(243,208,120,0.5)]" />
-                </div>
-              </motion.div>
+                  <p className="mt-1.5 font-['Inter',sans-serif] text-xs sm:text-sm text-[#D6B36B] font-medium tracking-[0.06em] drop-shadow-[0_1px_8px_rgba(16,37,27,0.85)]">
+                    {displaySlice.subtitle}
+                  </p>
 
-              {/* ==========================================
-                  HOVER / SELECTED STATE: Subtle Editorial Reveal
-                  (No heavy container box — clean luxury typography)
-              ========================================== */}
-              <div
-                className="pointer-events-none absolute inset-x-0 bottom-16 sm:bottom-20 z-10 flex flex-col justify-end px-5 sm:px-7 lg:px-9 text-ivory transform-gpu"
-                style={{
-                  opacity: isActiveSlice ? 1 : 0,
-                  transform: isActiveSlice
-                    ? "translateY(0px)"
-                    : "translateY(14px)",
-                  transition:
-                    "opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.06s, transform 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.06s",
-                }}
-              >
-                <div className="flex items-center gap-2.5 mb-2">
-                  <span className="font-serif italic text-xs sm:text-sm tracking-[0.22em] text-[#F3D078]">
-                    {slice.code}
-                  </span>
-                  <span className="h-[1px] w-10 bg-gradient-to-r from-[#F3D078] to-transparent" />
-                  <span className="text-[9px] sm:text-[10px] uppercase tracking-[0.28em] text-[#F3D078]/90 font-medium">
-                    Sacred Vista
-                  </span>
-                </div>
-
-                <h2
-                  className="font-['Cinzel',serif] text-lg sm:text-2xl lg:text-[28px] font-semibold tracking-[0.18em] uppercase text-ivory leading-tight whitespace-nowrap"
-                  style={{
-                    backgroundImage:
-                      "linear-gradient(180deg, #FFFFFF 0%, #FAF3E3 60%, #E8C988 100%)",
-                    WebkitBackgroundClip: "text",
-                    backgroundClip: "text",
-                    color: "transparent",
-                    filter: "drop-shadow(0 2px 12px rgba(0,0,0,0.85))",
-                  }}
-                >
-                  {slice.title}
-                </h2>
-
-                <p className="mt-1.5 text-xs sm:text-sm text-[#FAF6EE]/90 font-light tracking-wider line-clamp-1 drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)]">
-                  {slice.subtitle}
-                </p>
-
-                <div className="mt-3 inline-flex items-center gap-2 text-[10px] sm:text-[11px] uppercase tracking-[0.26em] font-semibold text-[#F3D078]">
-                  <span>Explore Journey</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </div>
+                  {displaySlice.description && (
+                    <p className="mt-1.5 font-['Inter',sans-serif] text-xs sm:text-[13px] leading-relaxed text-[#F7F1E5] font-light w-full max-w-sm sm:max-w-xl md:max-w-2xl lg:max-w-4xl line-clamp-2 drop-shadow-[0_1px_8px_rgba(16,37,27,0.9)]">
+                      {displaySlice.description}
+                    </p>
+                  )}
+                </motion.div>
               </div>
+            )}
+          </div>
 
-              {/* Selected Indicator Bottom Gold Rim */}
-              {isSelected && (
-                <div className="absolute bottom-0 inset-x-0 h-[3px] bg-gradient-to-r from-[#B68B50] via-[#F3D078] to-[#B68B50] shadow-[0_0_16px_rgba(243,208,120,0.85)]" />
-              )}
-            </div>
-          );
-        })}
-      </div>
+          {/* Selected Indicator Bottom Gold Rim */}
+          {activeId && (
+            <div className="pointer-events-none absolute bottom-0 inset-x-0 z-10 h-[3px] bg-gradient-to-r from-[#A88240] via-[#D6B36B] to-[#A88240] shadow-[0_0_16px_rgba(214,179,107,0.75)]" />
+          )}
+        </>
+      )}
 
       {/* ==========================================
-          CENTERED SCULPTED IVORY BRAND & NAV DOCK (DESKTOP ONLY)
+          CENTERED SCULPTED IVORY BRAND & NAV DOCK (DESKTOP & TABLET)
       ========================================== */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 hidden md:flex justify-center px-3">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 hidden md:flex justify-center px-4">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{
             duration: 0.85,
-            delay: 0.25,
-            ease: [0.16, 1, 0.3, 1],
+            delay: prefersReducedMotion ? 0 : 0.25,
+            ease: LUXURY_EASE,
           }}
-          className="pointer-events-auto relative flex flex-col items-center rounded-t-[22px] border-t border-x border-[#D8C6A5]/70 bg-[#FAF6EE] px-5 sm:px-8 lg:px-10 pt-2.5 pb-2.5 sm:pb-3 shadow-[0_-12px_40px_rgba(0,0,0,0.5)]"
+          className="pointer-events-auto relative flex max-w-[calc(100vw-13rem)] xl:max-w-none flex-col items-center rounded-t-[20px] border-t border-x border-[#D6B36B]/55 bg-[#FAF6EE] px-5 lg:px-8 xl:px-10 py-3 shadow-[0_-14px_44px_rgba(16,37,27,0.52)]"
         >
-          {/* Central Raised Arch / Dome for Logo */}
-          <svg
-            viewBox="0 0 220 58"
-            preserveAspectRatio="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="pointer-events-none absolute -top-[52px] left-1/2 -translate-x-1/2 w-[170px] sm:w-[200px] h-[54px] block"
-            aria-hidden="true"
-          >
-            <path
-              d="M0,58 C36,58 46,4 110,4 C174,4 184,58 220,58 Z"
-              fill="#FAF6EE"
-            />
-            <path
-              d="M0,56.5 C36,56.5 46,4 110,4 C174,4 184,56.5 220,56.5"
-              fill="none"
-              stroke="#D8C6A5"
-              strokeOpacity="0.75"
-              strokeWidth="1.2"
-            />
-          </svg>
-
-          {/* Central Logo nestled inside the dome */}
-          <button
-            type="button"
-            onClick={handleHomeClick}
-            aria-label="Sacred Vista home"
-            className="relative z-20 -mt-[44px] sm:-mt-[46px] mb-1 flex items-center justify-center cursor-pointer"
-          >
-            <Logo
-              light={false}
-              className="h-10 sm:h-11 lg:h-12 w-auto drop-shadow-none"
-            />
-          </button>
-
           {/* Compact Navigation Links Bar */}
-          <nav className="relative z-20 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 sm:gap-x-3.5 lg:gap-x-4">
-            {NAV_LINKS.map((link, index) => (
+          <nav
+            aria-label="Hero primary navigation"
+            className="relative z-20 flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 lg:gap-x-3 xl:gap-x-3.5 font-['Inter',sans-serif]"
+          >
+            {navLinks.map((link, index) => (
               <div
                 key={link.label}
-                className="flex items-center gap-x-2.5 sm:gap-x-3.5 lg:gap-x-4"
+                className="flex items-center gap-x-2.5 lg:gap-x-3.5 xl:gap-x-4"
               >
                 <Link
                   to={link.to}
                   onClick={(e) => handleNavClick(e, link)}
-                  className={
-                    link.cta
-                      ? "group inline-flex items-center gap-1.5 rounded-full border border-[#B68B50]/75 px-3.5 py-1 text-[9px] sm:text-[10px] uppercase tracking-[0.15em] font-semibold text-[#A77B42] transition-all duration-300 hover:bg-[#B68B50] hover:text-[#FAF6EE] hover:shadow-[0_4px_14px_rgba(182,139,80,0.25)] whitespace-nowrap"
-                      : `group relative inline-flex items-center py-0.5 text-[9px] sm:text-[10px] uppercase tracking-[0.16em] font-medium whitespace-nowrap transition-colors duration-300 hover:text-[#B68B50] ${
-                          link.to === "/" && !activeId
-                            ? "text-[#B68B50]"
-                            : "text-[#344638]/80"
-                        }`
-                  }
+                  className={`group relative inline-flex items-center py-0.5 text-[10px] lg:text-[11px] uppercase tracking-[0.16em] font-medium whitespace-nowrap transition-colors duration-300 hover:text-[#9E7936] ${
+                    link.to === "/" && !activeId
+                      ? "text-[#9E7936]"
+                      : "text-[#263D2D]/85"
+                  }`}
                 >
                   {link.label}
-                  {!link.cta && (
-                    <span
-                      className={`absolute bottom-0 left-0 h-[1px] bg-[#B68B50] transition-all duration-300 ${
-                        link.to === "/" && !activeId
-                          ? "w-full"
-                          : "w-0 group-hover:w-full"
-                      }`}
-                    />
-                  )}
-                  {link.cta && (
-                    <ArrowUpRight className="h-3 w-3 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  )}
+                  <span
+                    className={`absolute bottom-0 left-0 h-[1px] bg-[#D6B36B] transition-all duration-300 ${
+                      link.to === "/" && !activeId
+                        ? "w-full"
+                        : "w-0 group-hover:w-full"
+                    }`}
+                  />
                 </Link>
 
-                {index !== NAV_LINKS.length - 1 && (
-                  <span className="hidden sm:block h-[3px] w-[3px] rounded-full bg-[#B68B50]/45" />
+                {index !== navLinks.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden sm:block h-[3px] w-[3px] rounded-full bg-[#D6B36B]/60"
+                  />
                 )}
               </div>
             ))}

@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useSeo } from "@/hooks/useSeo";
+import { useCatalog } from "@/context/CatalogContext";
 import { apiError, http, img } from "@/lib/sv";
 import PageHero from "@/components/sv/PageHero";
 import { MaskLines, Reveal, SectionHead } from "@/components/sv/Motion";
@@ -248,9 +249,17 @@ const CATEGORIES = [
 ];
 
 function SubmitBlogModal({ open, onClose }) {
+  const { segments = [], status } = useCatalog() || {};
+  const activeCategories = useMemo(() => {
+    if (status === "ready" || segments.length > 0) {
+      return segments.map((s) => s.name || s.label).filter(Boolean);
+    }
+    return CATEGORIES.filter((c) => c !== "All");
+  }, [segments, status]);
+
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
-  const [category, setCategory] = useState("Wildlife");
+  const [category, setCategory] = useState(activeCategories[0] || "Wildlife");
   const [location, setLocation] = useState("");
   const [author, setAuthor] = useState("");
   const [authorRole, setAuthorRole] = useState("Guest Contributor");
@@ -263,6 +272,12 @@ function SubmitBlogModal({ open, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (activeCategories.length > 0 && !activeCategories.includes(category)) {
+      setCategory(activeCategories[0]);
+    }
+  }, [activeCategories, category]);
 
   if (!open) return null;
 
@@ -432,7 +447,7 @@ function SubmitBlogModal({ open, onClose }) {
                   className="field mt-1 bg-transparent"
                   data-testid="blog-input-category"
                 >
-                  {CATEGORIES.filter((c) => c !== "All").map((cat) => (
+                  {activeCategories.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
@@ -819,10 +834,29 @@ function BlogDetailView({ post, allPosts }) {
 
 export default function Blog() {
   const { slug } = useParams();
+  const { segments = [], status } = useCatalog() || {};
   const [activeCategory, setActiveCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [approvedBlogs, setApprovedBlogs] = useState([]);
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
+
+  const activeCategories = useMemo(() => {
+    if (status === "ready" || segments.length > 0) {
+      return segments.map((s) => s.name || s.label).filter(Boolean);
+    }
+    return CATEGORIES.filter((c) => c !== "All");
+  }, [segments, status]);
+
+  const filterCategories = useMemo(
+    () => ["All", ...activeCategories],
+    [activeCategories]
+  );
+
+  useEffect(() => {
+    if (activeCategory !== "All" && !activeCategories.includes(activeCategory)) {
+      setActiveCategory("All");
+    }
+  }, [activeCategory, activeCategories]);
 
   const loadApprovedBlogs = useCallback(() => {
     http
@@ -844,10 +878,15 @@ export default function Blog() {
     "Dispatches, wildlife tracking notes, and travel stories from Sacred Vista's naturalists and curators across India and East Africa."
   );
 
-  const allPosts = useMemo(
-    () => [...approvedBlogs, ...BLOG_POSTS],
-    [approvedBlogs]
-  );
+  const allPosts = useMemo(() => {
+    const combined = [...approvedBlogs, ...BLOG_POSTS];
+    if (status === "ready") {
+      const allowed = new Set(activeCategories);
+      const known = new Set(CATEGORIES.filter((c) => c !== "All"));
+      return combined.filter((p) => !known.has(p.category) || allowed.has(p.category));
+    }
+    return combined;
+  }, [approvedBlogs, activeCategories, status]);
 
   const activePost = useMemo(
     () => (slug ? allPosts.find((p) => p.slug === slug) : null),
@@ -961,7 +1000,7 @@ export default function Blog() {
           {/* ── Filter Pills & Search Bar ── */}
           <div className="mb-12 flex flex-col gap-4 border-b border-char/15 pb-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap items-center gap-2">
-              {CATEGORIES.map((cat) => {
+              {filterCategories.map((cat) => {
                 const active = activeCategory === cat;
                 return (
                   <button

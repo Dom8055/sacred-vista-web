@@ -690,8 +690,17 @@ function LivePackagePreview({ draft, dest, seg, previewMode, setPreviewMode }) {
 }
 
 export default function PackageEditor() {
-  const { reload, destinations = [], segments = [], getDestination, getSegment } =
-    useCatalog() || {};
+  const {
+    reload,
+    destinations = [],
+    segments: activeSegments = [],
+    allSegments = [],
+    getDestination,
+    getSegment: getActiveSegment,
+    getAnySegment,
+  } = useCatalog() || {};
+  const segments = allSegments.length ? allSegments : activeSegments;
+  const getSegment = getAnySegment || getActiveSegment;
   const [list, setList] = useState(null);
   const [id, setId] = useState(NEW);
   const isNew = id === NEW;
@@ -989,7 +998,7 @@ export default function PackageEditor() {
                 <option value="all">All Segments</option>
                 {segments.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name}
+                    {s.name}{s.enabled === false ? " (Off)" : ""}
                   </option>
                 ))}
               </select>
@@ -1191,7 +1200,7 @@ export default function PackageEditor() {
                   <SelectContent>
                     {segments.map((x) => (
                       <SelectItem key={x.id} value={x.id}>
-                        {x.name} ({x.label})
+                        {x.name} ({x.label}){x.enabled === false ? " · Off" : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>

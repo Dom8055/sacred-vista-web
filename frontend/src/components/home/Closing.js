@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { FAQS, SITE, WHY } from "@/data/site";
+import { useCatalog } from "@/context/CatalogContext";
 import { http, img } from "@/lib/sv";
 import { INITIAL_REVIEWS, SEGMENT_NAMES } from "@/pages/Reviews";
 import { MaskLines, Reveal, SectionHead } from "@/components/sv/Motion";
@@ -170,10 +171,24 @@ export function ClosingCTA() {
 }
 
 export function ReviewsCarousel() {
+  const { segments = [], status } = useCatalog() || {};
   const [approvedReviews, setApprovedReviews] = useState([]);
   const [segmentFilter, setSegmentFilter] = useState("All");
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+
+  const activeSegmentNames = useMemo(() => {
+    if (status === "ready" || segments.length > 0) {
+      return segments.map((s) => s.name || s.label).filter(Boolean);
+    }
+    return SEGMENT_NAMES;
+  }, [segments, status]);
+
+  useEffect(() => {
+    if (segmentFilter !== "All" && !activeSegmentNames.includes(segmentFilter)) {
+      setSegmentFilter("All");
+    }
+  }, [segmentFilter, activeSegmentNames]);
 
   useEffect(() => {
     http
@@ -185,8 +200,14 @@ export function ReviewsCarousel() {
   }, []);
 
   const allReviews = useMemo(() => {
-    return [...approvedReviews, ...INITIAL_REVIEWS];
-  }, [approvedReviews]);
+    const combined = [...approvedReviews, ...INITIAL_REVIEWS];
+    if (status === "ready") {
+      const allowed = new Set(activeSegmentNames);
+      const known = new Set(SEGMENT_NAMES);
+      return combined.filter((r) => !known.has(r.segment) || allowed.has(r.segment));
+    }
+    return combined;
+  }, [approvedReviews, activeSegmentNames, status]);
 
   const filtered = useMemo(() => {
     if (segmentFilter === "All") return allReviews;
@@ -235,53 +256,43 @@ export function ReviewsCarousel() {
       <div className="pointer-events-none absolute -bottom-28 right-1/4 h-72 w-72 rounded-full bg-forest/5 blur-3xl" />
 
       <div className="shell relative z-10">
-        {/* Top Header Row */}
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        {/* Top Header Row — Minimal & Scannable */}
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-forest px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-gold">
-              <Sparkles className="h-3 w-3" /> Guest Voices · Verified Reviews
-            </div>
-            <h2 className="mt-4 font-serif text-4xl leading-[1.06] text-forest sm:text-5xl">
-              Stories from the wild,{" "}
-              <span className="italic text-gold">in their words.</span>
+            <p className="eyebrow">Guest Voices</p>
+            <h2 className="mt-2 font-serif text-3xl leading-[1.08] text-forest sm:text-5xl">
+              In their <span className="italic text-gold">words.</span>
             </h2>
-            <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-char/75">
-              Read first-hand experiences from travellers across our seven signature segments — from tiger reserves and the Masai Mara to Himalayan valleys.
-            </p>
           </div>
 
-          {/* Right Controls: Rating Pill + Arrows + View All CTA */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="mr-2 flex items-center gap-2 rounded-full border border-char/15 bg-mist px-4 py-2 text-xs font-medium text-forest">
-              <span className="inline-flex items-center gap-0.5 text-gold">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Star key={n} className="h-3.5 w-3.5 fill-gold text-gold" />
-                ))}
-              </span>
-              <span className="font-serif text-base font-semibold text-forest">4.9</span>
-              <span className="text-[11px] uppercase tracking-[0.16em] text-char/60">
-                ({allReviews.length} Reviews)
+          {/* Right Controls: Compact Rating + Arrows + View All */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5 rounded-full border border-char/15 bg-mist px-3.5 py-2 text-xs font-medium text-forest">
+              <Star className="h-3.5 w-3.5 fill-gold text-gold" />
+              <span className="font-serif text-sm font-semibold text-forest">4.9</span>
+              <span className="text-[10px] uppercase tracking-[0.14em] text-char/60">
+                ({allReviews.length})
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => step(-1)}
                 aria-label="Previous review"
                 data-testid="reviews-carousel-prev"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-char/20 bg-ivory text-forest transition-all hover:border-forest hover:bg-forest hover:text-gold"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-char/20 bg-ivory text-forest transition-all hover:border-forest hover:bg-forest hover:text-gold"
               >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => step(1)}
                 aria-label="Next review"
                 data-testid="reviews-carousel-next"
-                className="flex h-11 w-11 items-center justify-center rounded-full border border-char/20 bg-ivory text-forest transition-all hover:border-forest hover:bg-forest hover:text-gold"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-char/20 bg-ivory text-forest transition-all hover:border-forest hover:bg-forest hover:text-gold"
               >
-                <ChevronRight className="h-5 w-5" />
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
@@ -297,17 +308,17 @@ export function ReviewsCarousel() {
 
         {/* Segment Filter Pills */}
         <div
-          className="no-scrollbar mt-8 flex items-center gap-2 overflow-x-auto pb-2"
+          className="no-scrollbar mt-6 flex items-center gap-2 overflow-x-auto pb-1"
           data-lenis-prevent
         >
-          {["All", ...SEGMENT_NAMES].map((seg) => {
+          {["All", ...activeSegmentNames].map((seg) => {
             const active = segmentFilter === seg;
             return (
               <button
                 key={seg}
                 type="button"
                 onClick={() => setSegmentFilter(seg)}
-                className={`shrink-0 rounded-full border px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-all ${
+                className={`shrink-0 rounded-full border px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] transition-all ${
                   active
                     ? "border-forest bg-forest text-gold shadow-sm"
                     : "border-char/15 bg-mist/70 text-char/75 hover:border-gold hover:text-forest"
@@ -319,29 +330,29 @@ export function ReviewsCarousel() {
           })}
         </div>
 
-        {/* Carousel Track */}
-        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {/* Minimal Carousel Cards */}
+        <div className="mt-7 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <AnimatePresence mode="popLayout" initial={false}>
             {visibleCards.map((r, idx) => (
               <motion.article
                 key={`${r.id}-${idx}`}
                 layout
-                initial={{ opacity: 0, y: 20, scale: 0.97 }}
+                initial={{ opacity: 0, y: 18, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -16, scale: 0.97 }}
+                exit={{ opacity: 0, y: -14, scale: 0.98 }}
                 transition={{
-                  duration: 0.45,
-                  delay: idx * 0.06,
+                  duration: 0.42,
+                  delay: idx * 0.05,
                   ease: [0.22, 1, 0.36, 1],
                 }}
-                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-char/12 bg-white shadow-[0_18px_50px_rgba(20,39,31,0.08)] transition-all duration-300 hover:-translate-y-1 hover:border-gold/55 hover:shadow-[0_24px_65px_rgba(20,39,31,0.14)] ${
+                className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-char/10 bg-white shadow-[0_14px_40px_rgba(20,39,31,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-gold/50 hover:shadow-[0_20px_50px_rgba(20,39,31,0.12)] ${
                   idx === 2 ? "hidden lg:flex" : idx === 1 ? "hidden md:flex" : "flex"
                 }`}
                 data-testid={`carousel-review-card-${r.id}`}
               >
                 <div>
-                  {/* Card Top Image + Glassmorphic Segment & Location Badges */}
-                  <div className="relative h-44 w-full overflow-hidden bg-forest">
+                  {/* Clean Image Header: Location + Rating only */}
+                  <div className="relative h-40 w-full overflow-hidden bg-forest">
                     {r.image && (
                       <img
                         src={img(r.image, 700)}
@@ -350,23 +361,17 @@ export function ReviewsCarousel() {
                         className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                       />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-forest/85 via-forest/25 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-forest/80 via-forest/15 to-transparent" />
 
-                    <div className="absolute left-4 right-4 top-3.5 flex items-center justify-between gap-2">
-                      <span className="rounded-full border border-white/25 bg-forest/70 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold backdrop-blur-md">
-                        {r.segment}
-                      </span>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-ivory backdrop-blur-md">
+                    <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-ivory">
                         <MapPin className="h-3 w-3 text-gold" /> {r.location}
                       </span>
-                    </div>
-
-                    <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((n) => (
                           <Star
                             key={n}
-                            className={`h-3.5 w-3.5 ${
+                            className={`h-3 w-3 ${
                               n <= (r.rating || 5)
                                 ? "fill-gold text-gold"
                                 : "text-gold/30"
@@ -374,52 +379,32 @@ export function ReviewsCarousel() {
                           />
                         ))}
                       </div>
-                      <span className="text-[10px] uppercase tracking-[0.18em] text-ivory/80">
-                        {r.travelDate || r.date}
-                      </span>
                     </div>
                   </div>
 
-                  {/* Card Body */}
-                  <div className="p-6">
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-serif text-xl leading-snug text-forest">
-                        “{r.title}”
-                      </h3>
-                      <Quote className="h-6 w-6 shrink-0 text-gold/35" />
-                    </div>
-                    <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-char/75">
+                  {/* Concise Card Body */}
+                  <div className="p-5">
+                    <h3 className="line-clamp-2 font-serif text-lg leading-snug text-forest">
+                      “{r.title}”
+                    </h3>
+                    <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-char/70 sm:text-sm">
                       {r.review}
                     </p>
                   </div>
                 </div>
 
-                {/* Card Footer: Traveller Info */}
-                <div className="flex items-center justify-between gap-3 border-t border-char/10 bg-mist/50 px-6 py-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest font-serif text-sm font-semibold text-gold">
-                      {(r.name || "T")
-                        .split(" ")
-                        .slice(0, 2)
-                        .map((w) => w[0])
-                        .join("")}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate font-serif text-base font-medium text-forest">
-                        {r.name}
-                      </p>
-                      <p className="truncate text-[11px] text-char/60">
-                        {r.role || "Verified Traveller"}
-                      </p>
-                    </div>
-                  </div>
+                {/* Minimal Card Footer */}
+                <div className="flex items-center justify-between gap-3 border-t border-char/10 px-5 py-3.5">
+                  <p className="truncate font-serif text-sm font-medium text-forest">
+                    {r.name}
+                  </p>
                   <Link
                     to={`/reviews?segment=${encodeURIComponent(
                       r.segment
                     )}&location=${encodeURIComponent(r.location)}`}
                     className="shrink-0 text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:text-forest transition-colors"
                   >
-                    Read More →
+                    Read →
                   </Link>
                 </div>
               </motion.article>
@@ -427,31 +412,21 @@ export function ReviewsCarousel() {
           </AnimatePresence>
         </div>
 
-        {/* Bottom Pagination Dots & Share Review Link */}
-        <div className="mt-8 flex flex-col items-center justify-between gap-4 border-t border-char/10 pt-6 sm:flex-row">
-          <div className="flex items-center gap-2">
-            {filtered.map((item, idx) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setCurrentIndex(idx)}
-                aria-label={`Go to review ${idx + 1}`}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  idx === currentIndex
-                    ? "w-8 bg-gold"
-                    : "w-2 bg-char/20 hover:bg-char/40"
-                }`}
-              />
-            ))}
-          </div>
-
-          <Link
-            to="/reviews"
-            className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-forest hover:text-gold transition-colors"
-          >
-            <span>Have you travelled with Sacred Vista? Share your review</span>
-            <ArrowUpRight className="h-4 w-4 text-gold" />
-          </Link>
+        {/* Clean Pagination Dots */}
+        <div className="mt-7 flex items-center justify-center gap-2">
+          {filtered.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setCurrentIndex(idx)}
+              aria-label={`Go to review ${idx + 1}`}
+              className={`h-1.5 rounded-full transition-all duration-300 ${
+                idx === currentIndex
+                  ? "w-7 bg-gold"
+                  : "w-1.5 bg-char/20 hover:bg-char/40"
+              }`}
+            />
+          ))}
         </div>
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Compass,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -19,6 +20,7 @@ export const ADMIN_NAV = [
   { key: "inquiries", label: "Inquiries", icon: MessageSquareText, group: "Customers", badgeKey: "newInquiries" },
   { key: "reviews", label: "Reviews", icon: Star, group: "Customers", badgeKey: "pendingReviews" },
   { key: "blogs", label: "Blogs", icon: NotebookPen, group: "Content", badgeKey: "pendingBlogs" },
+  { key: "segments", label: "Segments", icon: Compass, group: "Content" },
   { key: "packages", label: "Packages", icon: Package, group: "Content" },
   { key: "destinations", label: "Destinations", icon: MapPin, group: "Content" },
 ];
@@ -28,6 +30,7 @@ const PAGE_META = {
   inquiries: { title: "Inquiries", subtitle: "Customer expedition & package leads" },
   reviews: { title: "Reviews", subtitle: "Moderate guest reviews" },
   blogs: { title: "Blogs", subtitle: "Moderate community field dispatches" },
+  segments: { title: "Segments", subtitle: "Turn travel segments on or off across the website" },
   packages: { title: "Packages", subtitle: "Create and edit expedition packages" },
   destinations: { title: "Destinations", subtitle: "Manage map destinations" },
 };

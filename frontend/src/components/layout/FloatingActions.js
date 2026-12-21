@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   ArrowUp,
@@ -36,6 +36,7 @@ export default function FloatingActions() {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState("");
+  const prefersReducedMotion = useReducedMotion();
   const { segments = [], packages = [], getPackage } = useCatalog() || {};
 
   useEffect(() => {
@@ -116,7 +117,7 @@ export default function FloatingActions() {
   return (
     <>
       {/* ── LEFT SIDE: Floating Inquiry Button & Glassmorphic Form ── */}
-      <div className="fixed bottom-24 left-5 z-40 flex flex-col items-start gap-3 sm:left-8 lg:bottom-28">
+      <div className="fixed bottom-5 left-4 z-40 flex flex-col items-start gap-2.5 sm:bottom-6 sm:left-6 lg:bottom-7 lg:left-7">
         <AnimatePresence>
           {openInquiry && (
             <>
@@ -131,15 +132,69 @@ export default function FloatingActions() {
                 className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
               />
 
-              {/* Glassmorphic Inquiry Form Card (70% Opacity) */}
+              {/* Glassmorphic Inquiry Form Card — Authentic Curved S-Bend macOS Genie Effect */}
               <motion.div
                 key="inquiry-glass-card"
-                initial={{ opacity: 0, y: 24, scale: 0.94 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 20, scale: 0.94 }}
-                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : {
+                        opacity: 0,
+                        y: 26,
+                        scaleX: 0.92,
+                        scaleY: 0.85,
+                        clipPath:
+                          "polygon(5% 94%, 19% 94%, 18% 96%, 17% 98%, 16% 99%, 15% 100%, 7% 100%, 6% 99%, 6% 98%, 5% 96%)",
+                      }
+                }
+                animate={
+                  prefersReducedMotion
+                    ? { opacity: 1, transition: { duration: 0.2 } }
+                    : {
+                        opacity: [0, 0.95, 1, 1],
+                        y: [26, 12, 2, 0],
+                        scaleX: [0.92, 0.96, 1.01, 1],
+                        scaleY: [0.85, 1.03, 1.01, 1],
+                        clipPath: [
+                          "polygon(5% 94%, 19% 94%, 18% 96%, 17% 98%, 16% 99%, 15% 100%, 7% 100%, 6% 99%, 6% 98%, 5% 96%)",
+                          "polygon(6% 42%, 72% 42%, 58% 60%, 38% 76%, 24% 89%, 17% 100%, 5% 100%, 5% 89%, 5% 76%, 5% 60%)",
+                          "polygon(0% 0%, 100% 0%, 94% 25%, 64% 55%, 34% 80%, 19% 100%, 5% 100%, 4% 80%, 3% 55%, 1% 25%)",
+                          "polygon(0% 0%, 100% 0%, 100% 25%, 100% 55%, 100% 80%, 100% 100%, 0% 100%, 0% 80%, 0% 55%, 0% 25%)",
+                        ],
+                        transition: {
+                          duration: 0.58,
+                          times: [0, 0.3, 0.65, 1],
+                          ease: [0.22, 1, 0.36, 1],
+                        },
+                      }
+                }
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0, transition: { duration: 0.16 } }
+                    : {
+                        opacity: [1, 1, 0.92, 0],
+                        y: [0, 4, 14, 28],
+                        scaleX: [1, 0.98, 0.94, 0.9],
+                        scaleY: [1, 1.03, 1.04, 0.85],
+                        clipPath: [
+                          "polygon(0% 0%, 100% 0%, 100% 25%, 100% 55%, 100% 80%, 100% 100%, 0% 100%, 0% 80%, 0% 55%, 0% 25%)",
+                          "polygon(0% 0%, 100% 0%, 94% 25%, 64% 55%, 34% 80%, 19% 100%, 5% 100%, 4% 80%, 3% 55%, 1% 25%)",
+                          "polygon(6% 42%, 72% 42%, 58% 60%, 38% 76%, 24% 89%, 17% 100%, 5% 100%, 5% 89%, 5% 76%, 5% 60%)",
+                          "polygon(5% 94%, 19% 94%, 18% 96%, 17% 98%, 16% 99%, 15% 100%, 7% 100%, 6% 99%, 6% 98%, 5% 96%)",
+                        ],
+                        transition: {
+                          duration: 0.48,
+                          times: [0, 0.35, 0.72, 1],
+                          ease: [0.42, 0, 0.58, 1],
+                        },
+                      }
+                }
+                style={{
+                  transformOrigin: "12% 100%",
+                  willChange: "transform, clip-path, opacity",
+                }}
                 data-lenis-prevent
-                className="relative z-50 mb-1 w-[calc(100vw-2.5rem)] max-w-[420px] max-h-[calc(100vh-8.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/25 bg-forest/70 p-6 text-ivory shadow-[0_24px_70px_rgba(20,39,31,0.45),inset_0_1px_1px_rgba(255,255,255,0.25)] backdrop-blur-xl sm:p-7"
+                className="relative z-50 mb-1 w-[calc(100vw-2.5rem)] max-w-[420px] max-h-[calc(100vh-8.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-white/25 bg-forest/75 p-6 text-ivory shadow-[0_24px_70px_rgba(20,39,31,0.5),inset_0_1px_1px_rgba(255,255,255,0.28)] backdrop-blur-xl transform-gpu sm:p-7"
                 data-testid="floating-inquiry-modal"
               >
                 {/* Ambient decorative glass highlights */}
@@ -369,19 +424,28 @@ export default function FloatingActions() {
           )}
         </AnimatePresence>
 
-        {/* Left Floating Inquiry Button (Matches WhatsApp Button on Right) */}
-        <button
+        {/* Left Floating Inquiry Button — Frosted Dark Glass with Gold Icon Medallion & Tactile Genie Reaction */}
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.94 }}
+          animate={
+            prefersReducedMotion
+              ? undefined
+              : { scale: openInquiry ? [1, 0.93, 1.03, 1] : [1, 1.05, 0.97, 1] }
+          }
+          transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
           onClick={() => setOpenInquiry((prev) => !prev)}
           aria-label="Open quick inquiry form"
           data-testid="floating-inquiry-btn"
-          className="group relative z-50 flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-gold text-forest shadow-[0_12px_40px_rgba(20,39,31,0.35)] transition-transform hover:-translate-y-0.5 sm:w-auto sm:pl-4 sm:pr-5"
+          className="group relative z-50 flex h-11 w-11 items-center justify-center gap-2.5 rounded-full border border-[#D6B36B]/50 bg-[#10251B]/75 p-1.5 text-[#FAF6EE] shadow-[0_12px_32px_rgba(0,0,0,0.42)] backdrop-blur-xl transition-colors duration-300 ease-out hover:-translate-y-0.5 hover:border-[#D6B36B] hover:bg-[#10251B]/90 hover:shadow-[0_16px_38px_rgba(0,0,0,0.5),0_0_20px_rgba(214,179,107,0.22)] sm:w-auto sm:pr-4"
         >
-          <Sparkles className="h-5 w-5 transition-transform duration-300 group-hover:rotate-12" />
-          <span className="hidden text-sm font-semibold sm:inline">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E8CB8A] to-[#B68B50] text-[#10251B] shadow-inner transition-transform duration-300 group-hover:scale-105">
+            <Sparkles className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-12" />
+          </span>
+          <span className="hidden font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.2em] text-[#FAF6EE] transition-colors group-hover:text-[#D6B36B] sm:inline">
             Inquiry
           </span>
-        </button>
+        </motion.button>
       </div>
 
       {/* ── GLASSMORPHIC SUCCESS POPUP ── */}
@@ -444,7 +508,7 @@ export default function FloatingActions() {
       </AnimatePresence>
 
       {/* ── RIGHT SIDE: Scroll-to-Top & WhatsApp Button ── */}
-      <div className="fixed bottom-24 right-5 z-40 flex flex-col items-end gap-3 sm:right-8 lg:bottom-28">
+      <div className="fixed bottom-5 right-4 z-40 flex flex-col items-end gap-2.5 sm:bottom-6 sm:right-6 lg:bottom-7 lg:right-7">
         <AnimatePresence>
           {showTop && (
             <motion.button
@@ -453,11 +517,11 @@ export default function FloatingActions() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 16 }}
               onClick={() => scrollToTop()}
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 bg-forest text-ivory shadow-lg transition-colors hover:bg-gold hover:text-forest"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D6B36B]/50 bg-[#10251B]/95 text-[#FAF6EE] shadow-lg backdrop-blur-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#D6B36B] hover:text-[#10251B]"
               aria-label="Back to top"
               data-testid="scroll-top-btn"
             >
-              <ArrowUp className="h-5 w-5" />
+              <ArrowUp className="h-4 w-4" />
             </motion.button>
           )}
         </AnimatePresence>
@@ -468,10 +532,12 @@ export default function FloatingActions() {
             rel="noreferrer"
             aria-label="Chat on WhatsApp"
             data-testid="whatsapp-btn"
-            className="group flex h-14 w-14 items-center justify-center gap-2 rounded-full bg-gold text-forest shadow-[0_12px_40px_rgba(20,39,31,0.35)] transition-transform hover:-translate-y-0.5 sm:w-auto sm:pl-4 sm:pr-5"
+            className="group flex h-11 w-11 items-center justify-center gap-2.5 rounded-full border border-[#D6B36B]/50 bg-[#10251B]/75 p-1.5 text-[#FAF6EE] shadow-[0_12px_32px_rgba(0,0,0,0.42)] backdrop-blur-xl transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-[#D6B36B] hover:bg-[#10251B]/90 hover:shadow-[0_16px_38px_rgba(0,0,0,0.5),0_0_20px_rgba(214,179,107,0.22)] sm:w-auto sm:pr-4"
           >
-            <MessageCircle className="h-5 w-5" />
-            <span className="hidden text-sm font-semibold sm:inline">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E8CB8A] to-[#B68B50] text-[#10251B] shadow-inner transition-transform duration-300 group-hover:scale-105">
+              <MessageCircle className="h-3.5 w-3.5" />
+            </span>
+            <span className="hidden font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.2em] text-[#FAF6EE] transition-colors group-hover:text-[#D6B36B] sm:inline">
               WhatsApp
             </span>
           </a>

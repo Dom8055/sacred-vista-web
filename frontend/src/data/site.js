@@ -21,16 +21,12 @@ export const SITE = {
 
 export const NAV = [
   { label: "Home", to: "/" },
-  { label: "Category", to: "/#category", selector: '[data-testid="segments-showcase"]' },
-  { label: "Destination", to: "/destinations" },
+  { label: "Destinations", to: "/destinations" },
   { label: "Packages", to: "/packages" },
   { label: "Gallery", to: "/gallery" },
   { label: "Blog", to: "/blog" },
   { label: "Reviews", to: "/reviews" },
   { label: "Contact Us", to: "/contact" },
-  { label: "About Us", to: "/#about", selector: '[data-testid="why-section"]' },
-  { label: "Philosophy", to: "/#philosophy", selector: '[data-testid="brand-story"]' },
-  { label: "FAQ", to: "/#faq", selector: '[data-testid="faq-section"]' },
 ];
 
 export const LEGAL_LINKS = [
@@ -49,57 +45,57 @@ export const HOME_DEFAULT = {
 
 export const WHY = [
   {
-    title: "Curated experiences",
-    eyebrow: "Tailored to the Wild",
-    text: "Every journey is composed around wildlife rhythms, light and pace — never a template.",
+    title: "Curated travel experiences",
+    eyebrow: "Bespoke Journeys",
+    text: "Tailor-made wildlife safaris, corporate MICE retreats, school trips, and heritage tours — never fixed templates.",
     detail:
-      "We align every game drive, river crossing and mountain morning with seasonal migrations, golden-hour light and unhurried private access.",
-    highlights: ["Seasonal wildlife tracking", "Golden-hour field sessions", "Zero fixed templates"],
+      "Sacred Vista designs every itinerary around your goals, season, and pace — from private tiger safaris and executive off-sites to structured student field expeditions and luxury leisure getaways.",
+    highlights: ["Custom travel itineraries", "Wildlife, MICE & school tours", "Zero fixed templates"],
     image: "https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&q=80",
   },
   {
-    title: "Expert planning",
-    eyebrow: "Field-Led Intelligence",
-    text: "Naturalists, historians and local hosts shape each itinerary with knowledge you cannot search for.",
+    title: "Expert itinerary planning",
+    eyebrow: "Field-Led Specialists",
+    text: "Experienced naturalists, certified educators, retreat planners, and local hosts guide every step of your trip.",
     detail:
-      "From veteran forest trackers in Central India to high-altitude guides in Ladakh, your expedition is architected by specialists who live on the land.",
-    highlights: ["Dedicated private naturalists", "Historians & cultural scholars", "24/7 on-ground concierge"],
+      "From veteran wildlife trackers in Central India and East Africa to dedicated corporate tour managers and student trip coordinators, every journey is backed by deep local expertise and 24/7 on-ground support.",
+    highlights: ["Certified naturalists & guides", "Corporate & school specialists", "24/7 on-ground concierge"],
     image: "https://images.unsplash.com/photo-1444464666168-49d633b86797?auto=format&fit=crop&q=80",
   },
   {
     title: "Authentic destinations",
-    eyebrow: "Beyond the Tourist Trail",
-    text: "Reserves, villages and valleys chosen for their character — not their crowds.",
+    eyebrow: "India & East Africa",
+    text: "Iconic wildlife reserves, Himalayan valleys, heritage estates, and peaceful retreats chosen for character over crowds.",
     detail:
-      "We bypass commercial circuits in favour of quiet buffer zones, remote Himalayan monasteries, heritage estates and untouched conservation corridors.",
-    highlights: ["Low-density core zones", "Private community access", "Untouched wilderness"],
+      "Explore Tadoba, Kaziranga, Corbett, Masai Mara, Rajasthan, and the Himalayas through quieter routes, trusted local access, and handpicked cultural and nature destinations.",
+    highlights: ["Premier national parks", "Himalayan & heritage circuits", "Crowd-free curated access"],
     image: "https://images.unsplash.com/photo-1653844573020-71f77a0ccb8c?auto=format&fit=crop&q=80",
   },
   {
     title: "Personalised journeys",
-    eyebrow: "Bespoke From Day One",
-    text: "Dates, lodges, pace and interests are tuned to you through a personal conversation.",
+    eyebrow: "Tailored From Day One",
+    text: "Dates, accommodations, transport, and activities are customized through a one-on-one planning consultation.",
     detail:
-      "Whether travelling with family, a photography team or seeking quiet solitude, every transfer, meal and activity bends around your rhythm.",
-    highlights: ["Flexible daily pacing", "Custom charters & transfers", "Tailored around your interests"],
+      "Whether planning a private family holiday, a corporate leadership retreat, an educational school excursion, or a photography expedition, every transfer, meal, and schedule fits your group seamlessly.",
+    highlights: ["Private & group customization", "Seamless transfers & permits", "Flexible daily pacing"],
     image: "https://images.unsplash.com/photo-1549414279-6984e1b270cd?auto=format&fit=crop&q=80",
   },
   {
-    title: "Quality & comfort",
-    eyebrow: "Wilderness & Refinement",
-    text: "Handpicked lodges, camps and homestays where comfort never dulls the wild.",
+    title: "Quality, safety & comfort",
+    eyebrow: "Verified Hospitality",
+    text: "Handpicked eco-lodges, boutique resorts, heritage stays, and safe transport vetted for comfort and reliability.",
     detail:
-      "Stay in intimate tented camps, restored royal forts and architectural eco-lodges chosen for their sense of place, warmth and culinary craft.",
-    highlights: ["Boutique wilderness lodges", "Heritage forts & estates", "Regional culinary craft"],
+      "Stay in trusted wilderness lodges, restored heritage properties, and retreat resorts selected for high safety standards, warm hospitality, and authentic regional dining.",
+    highlights: ["Boutique lodges & resorts", "Verified safety standards", "Curated regional dining"],
     image: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&q=80",
   },
   {
     title: "Responsible exploration",
-    eyebrow: "Conservation First",
-    text: "Ethical wildlife viewing, local guides and respect for the communities who share these landscapes.",
+    eyebrow: "Sustainable Travel",
+    text: "Ethical wildlife viewing, local community partnerships, and low-impact travel that respects every destination.",
     detail:
-      "Every journey supports local indigenous trackers, village cooperatives and strict low-impact wildlife viewing protocols.",
-    highlights: ["Ethical distance protocols", "Local community hosts", "Conservation-backed stays"],
+      "Every Sacred Vista journey supports local guides, conservation-focused lodges, and responsible tourism practices across India and East Africa.",
+    highlights: ["Ethical wildlife tourism", "Local community support", "Conservation-backed stays"],
     image: "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&q=80",
   },
 ];

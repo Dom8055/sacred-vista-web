@@ -123,7 +123,8 @@ const fmtDate = (v) =>
 const EMPTY_LIST = [];
 
 export default function DashboardPanel({ data, onNavigate }) {
-  const { packages = [], destinations = [], segments = [], gallery = [], getPackage, getSegment } = useCatalog();
+  const { packages = [], destinations = [], segments = [], allSegments = [], gallery = [], getPackage, getSegment, getAnySegment } = useCatalog();
+  const resolveSeg = getAnySegment || getSegment;
   const { inquiries, blogs, reviews, reload, error } = data;
   const loading = inquiries === null;
   const inq = inquiries || EMPTY_LIST;
@@ -183,14 +184,14 @@ export default function DashboardPanel({ data, onNavigate }) {
     const map = {};
     inq.forEach((r) => {
       const pkg = r.package_id ? getPackage(r.package_id) : null;
-      const seg = getSegment(r.segment) || (pkg?.segment_id ? getSegment(pkg.segment_id) : null);
+      const seg = resolveSeg(r.segment) || (pkg?.segment_id ? resolveSeg(pkg.segment_id) : null);
       const label = seg?.name || seg?.label || r.segment || "General";
       map[label] = (map[label] || 0) + 1;
     });
     return Object.entries(map)
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
-  }, [inq, getPackage, getSegment]);
+  }, [inq, getPackage, resolveSeg]);
 
   const topPackages = useMemo(() => {
     const map = {};
@@ -462,7 +463,7 @@ export default function DashboardPanel({ data, onNavigate }) {
             {[
               { icon: Package, label: "Packages", value: packages.length, tab: "packages" },
               { icon: MapPin, label: "Destinations", value: destinations.length, tab: "destinations" },
-              { icon: Compass, label: "Segments", value: segments.length },
+              { icon: Compass, label: "Segments", value: allSegments.length ? `${segments.length} / ${allSegments.length}` : segments.length, tab: "segments" },
               { icon: Images, label: "Gallery images", value: gallery.length },
               { icon: NotebookPen, label: "Published blogs", value: stats.approvedBlogs, tab: "blogs" },
               { icon: Star, label: "Published reviews", value: stats.approvedReviews, tab: "reviews" },

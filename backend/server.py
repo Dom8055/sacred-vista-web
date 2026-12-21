@@ -25,8 +25,19 @@ from seed_data import DESTINATIONS, GALLERY, PACKAGES, SEGMENTS
 from emailer import notify_new_inquiry
 import storage
 
+import dns.resolver
+
 MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
 DB_NAME = os.environ.get("DB_NAME", "SacredVistaProd")
+if MONGO_URL.startswith("mongodb+srv://"):
+    try:
+        _res = dns.resolver.Resolver(configure=True)
+        _res.timeout = 2.0
+        _res.lifetime = 8.0
+        _res.nameservers = ["8.8.8.8", "1.1.1.1"] + [ns for ns in _res.nameservers if ns not in ("8.8.8.8", "1.1.1.1")]
+        dns.resolver.default_resolver = _res
+    except Exception:
+        pass
 client = AsyncIOMotorClient(MONGO_URL, serverSelectionTimeoutMS=5000)
 db = client[DB_NAME]
 JWT_ALGORITHM = "HS256"
@@ -171,6 +182,10 @@ class RetireIn(BaseModel):
     retired: bool
 
 
+class SegmentToggleIn(BaseModel):
+    enabled: bool
+
+
 BLOG_STATUSES = ("pending", "approved", "rejected")
 
 
@@ -252,11 +267,23 @@ async def root():
 
 @api.get("/catalog")
 async def catalog():
-    async def col(name):
-        query = {"retired": {"$ne": True}} if name == "packages" else {}
-        return await db[name].find(query, {"_id": 0}).sort("order", 1).to_list(500)
-    return {"segments": await col("segments"), "destinations": await col("destinations"),
-            "packages": await col("packages"), "gallery": await col("gallery")}
+    raw_segments = await db.segments.find({}, {"_id": 0}).sort("order", 1).to_list(500)
+    all_segments = [{**s, "enabled": s.get("enabled", True) is not False} for s in raw_segments]
+    enabled_segments = [s for s in all_segments if s["enabled"]]
+    enabled_seg_ids = {s["id"] for s in enabled_segments}
+
+    raw_packages = await db.packages.find({"retired": {"$ne": True}}, {"_id": 0}).sort("order", 1).to_list(500)
+    packages = [p for p in raw_packages if not p.get("segment_id") or p.get("segment_id") in enabled_seg_ids]
+
+    destinations = await db.destinations.find({}, {"_id": 0}).sort("order", 1).to_list(500)
+    gallery = await db.gallery.find({}, {"_id": 0}).sort("order", 1).to_list(500)
+    return {
+        "segments": enabled_segments,
+        "all_segments": all_segments,
+        "destinations": destinations,
+        "packages": packages,
+        "gallery": gallery,
+    }
 
 
 @api.post("/inquiries", status_code=201)
@@ -347,6 +374,25 @@ async def delete_package(package_id: str, admin: dict = Depends(current_admin)):
     if res.deleted_count == 0:
         raise HTTPException(404, "Package not found")
     return {"deleted": True, "id": package_id}
+
+
+@api.get("/admin/segments")
+async def admin_list_segments(admin: dict = Depends(current_admin)):
+    docs = await db.segments.find({}, {"_id": 0}).sort("order", 1).to_list(500)
+    return [{**s, "enabled": s.get("enabled", True) is not False} for s in docs]
+
+
+@api.patch("/admin/segments/{segment_id}")
+async def admin_toggle_segment(segment_id: str, body: SegmentToggleIn, admin: dict = Depends(current_admin)):
+    now = datetime.now(timezone.utc).isoformat()
+    res = await db.segments.update_one(
+        {"id": segment_id},
+        {"$set": {"enabled": body.enabled, "updated_at": now}},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(404, "Segment not found")
+    doc = await db.segments.find_one({"id": segment_id}, {"_id": 0})
+    return {**doc, "enabled": doc.get("enabled", True) is not False}
 
 
 @api.get("/admin/destinations")
@@ -534,9 +580,18 @@ async def upload_blog_image(file: UploadFile = File(...)):
     return {"url": file_url}
 
 
+async def _disabled_segment_labels() -> set:
+    docs = await db.segments.find({"enabled": False}, {"_id": 0, "id": 1, "name": 1, "label": 1}).to_list(100)
+    return {v for d in docs for v in (d.get("id"), d.get("name"), d.get("label")) if v}
+
+
 @api.get("/blogs")
 async def list_approved_blogs():
-    docs = await db.blogs.find({"status": "approved"}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    disabled = await _disabled_segment_labels()
+    query = {"status": "approved"}
+    if disabled:
+        query["category"] = {"$nin": list(disabled)}
+    docs = await db.blogs.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
     return docs
 
 
@@ -606,8 +661,12 @@ async def admin_delete_blog(blog_id: str, admin: dict = Depends(current_admin)):
 
 @api.get("/reviews")
 async def list_approved_reviews():
-    """Public endpoint: returns only admin-approved reviews, newest first."""
-    docs = await db.reviews.find({"status": "approved"}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    """Public endpoint: returns only admin-approved reviews for active segments, newest first."""
+    disabled = await _disabled_segment_labels()
+    query = {"status": "approved"}
+    if disabled:
+        query["segment"] = {"$nin": list(disabled)}
+    docs = await db.reviews.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
     return docs
 
 
@@ -674,15 +733,18 @@ app.add_middleware(
 
 
 async def sync_catalog():
-    """Insert seed items that don't exist yet and add any new fields; always keep segments synced."""
+    """Insert seed items that don't exist yet and add any new fields; keep segments synced while preserving enabled flag."""
     for name, items in (("segments", SEGMENTS), ("destinations", DESTINATIONS), ("packages", PACKAGES), ("gallery", GALLERY)):
         for order, item in enumerate(items):
             seed = {**item, "order": order}
+            if name == "segments":
+                seed.setdefault("enabled", True)
             existing = await db[name].find_one({"id": item["id"]})
             if existing is None:
                 await db[name].insert_one(seed)
                 continue
             if name == "segments":
+                seed["enabled"] = existing.get("enabled", True) is not False
                 await db[name].update_one({"id": item["id"]}, {"$set": seed})
                 continue
             missing = {k: v for k, v in seed.items() if k not in existing}

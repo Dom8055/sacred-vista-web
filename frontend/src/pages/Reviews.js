@@ -192,11 +192,19 @@ function StarRow({ rating = 5, size = "h-4 w-4" }) {
 }
 
 function SubmitReviewModal({ open, onClose, destinations }) {
+  const { segments = [], status } = useCatalog() || {};
+  const activeSegmentNames = useMemo(() => {
+    if (status === "ready" || segments.length > 0) {
+      return segments.map((s) => s.name || s.label).filter(Boolean);
+    }
+    return SEGMENT_NAMES;
+  }, [segments, status]);
+
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [email, setEmail] = useState("");
   const [rating, setRating] = useState(5);
-  const [segment, setSegment] = useState("Wildlife");
+  const [segment, setSegment] = useState(activeSegmentNames[0] || "Wildlife");
   const [location, setLocation] = useState("Tadoba");
   const [travelDate, setTravelDate] = useState("");
   const [title, setTitle] = useState("");
@@ -206,6 +214,12 @@ function SubmitReviewModal({ open, onClose, destinations }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (activeSegmentNames.length > 0 && !activeSegmentNames.includes(segment)) {
+      setSegment(activeSegmentNames[0]);
+    }
+  }, [activeSegmentNames, segment]);
 
   if (!open) return null;
 
@@ -369,7 +383,7 @@ function SubmitReviewModal({ open, onClose, destinations }) {
                   className={`${glassInputCls} appearance-none`}
                   data-testid="review-input-segment"
                 >
-                  {SEGMENT_NAMES.map((seg) => (
+                  {activeSegmentNames.map((seg) => (
                     <option key={seg} value={seg} className="bg-forest text-ivory">
                       {seg}
                     </option>
@@ -560,13 +574,20 @@ function SubmitReviewModal({ open, onClose, destinations }) {
 const ALL = "all";
 
 export default function Reviews() {
-  const { packages = [], destinations = [], getDestination } = useCatalog() || {};
+  const { packages = [], destinations = [], segments = [], status, getDestination } = useCatalog() || {};
   const [params, setParams] = useSearchParams();
   const activeSegment = params.get("segment") || ALL;
   const activeLocation = params.get("location") || ALL;
   const [query, setQuery] = useState("");
   const [approvedReviews, setApprovedReviews] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
+
+  const activeSegmentNames = useMemo(() => {
+    if (status === "ready" || segments.length > 0) {
+      return segments.map((s) => s.name || s.label).filter(Boolean);
+    }
+    return SEGMENT_NAMES;
+  }, [segments, status]);
 
   useSeo(
     "Guest Reviews & Stories",
@@ -588,10 +609,25 @@ export default function Reviews() {
     loadApprovedReviews();
   }, [loadApprovedReviews]);
 
-  const allReviews = useMemo(
-    () => [...approvedReviews, ...INITIAL_REVIEWS],
-    [approvedReviews]
-  );
+  const allReviews = useMemo(() => {
+    const combined = [...approvedReviews, ...INITIAL_REVIEWS];
+    if (status === "ready") {
+      const allowed = new Set(activeSegmentNames);
+      const known = new Set(SEGMENT_NAMES);
+      return combined.filter((r) => !known.has(r.segment) || allowed.has(r.segment));
+    }
+    return combined;
+  }, [approvedReviews, activeSegmentNames, status]);
+
+  useEffect(() => {
+    if (status === "ready" && activeSegment !== ALL && !activeSegmentNames.includes(activeSegment)) {
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("segment");
+        return next;
+      }, { replace: true });
+    }
+  }, [status, activeSegment, activeSegmentNames, setParams]);
 
   const updateFilter = (updates) => {
     setParams(
@@ -758,7 +794,7 @@ export default function Reviews() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL}>All Segments</SelectItem>
-                  {SEGMENT_NAMES.map((seg) => (
+                  {activeSegmentNames.map((seg) => (
                     <SelectItem key={seg} value={seg}>
                       {seg}
                     </SelectItem>
