@@ -99,9 +99,48 @@ const NAV_LINKS = [
   { label: "Contact Us", to: "/contact" },
 ];
 
+function HeroVideo({ src, poster, objectPosition, isCurrent, isReady, onReady }) {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    if (isCurrent) {
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {});
+      }
+    } else {
+      el.pause();
+    }
+  }, [isCurrent]);
+
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      poster={poster}
+      autoPlay={isCurrent}
+      muted
+      loop
+      playsInline
+      preload={isCurrent ? "auto" : "metadata"}
+      aria-hidden="true"
+      onLoadedData={onReady}
+      onCanPlay={onReady}
+      className="absolute inset-0 h-full w-full object-cover transform-gpu"
+      style={{
+        objectPosition: objectPosition || "50% 45%",
+        opacity: isCurrent && isReady ? 1 : 0,
+        transition: `opacity 0.55s ${LUXURY_EASE_CSS}`,
+      }}
+    />
+  );
+}
+
 export default function Hero({ segments, active, onSelect }) {
   const [hoveredId, setHoveredId] = useState(null);
-  const [activatedGifs, setActivatedGifs] = useState(() => new Set());
+  const [activatedGifs, setActivatedGifs] = useState(() => new Set(["wildlife"]));
   const [loadedGifs, setLoadedGifs] = useState(() => new Set());
   const sectionRef = useRef(null);
   const rafRef = useRef(null);
@@ -379,43 +418,20 @@ export default function Hero({ segments, active, onSelect }) {
                     }}
                   />
 
-                  {/* Full-screen Video — loaded on-demand, crossfades smoothly once ready */}
+                  {/* Full-screen Video — pauses when inactive so only 1 stream decodes at a time */}
                   {shouldMountVideo && (
-                    <video
+                    <HeroVideo
                       src={slice.video}
                       poster={slice.poster}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="auto"
-                      aria-hidden="true"
-                      onLoadedData={() => markGifLoaded(slice.id)}
-                      onCanPlay={() => markGifLoaded(slice.id)}
-                      className="absolute inset-0 h-full w-full object-cover transform-gpu"
-                      style={{
-                        objectPosition: slice.objectPosition || "50% 45%",
-                        opacity: isCurrent && isVideoReady ? 1 : 0,
-                        transform:
-                          isCurrent && isVideoReady
-                            ? "scale(1.02)"
-                            : "scale(1.06)",
-                        transition: `opacity 0.65s ${LUXURY_EASE_CSS}, transform 1.2s ${LUXURY_EASE_CSS}`,
-                      }}
+                      objectPosition={slice.objectPosition}
+                      isCurrent={isCurrent}
+                      isReady={isVideoReady}
+                      onReady={() => markGifLoaded(slice.id)}
                     />
                   )}
                 </div>
               );
             })}
-
-            {/* Left Editorial Scrim + Bottom Legibility Scrim — leaves centre & right crystal clear */}
-            <div
-              className="absolute inset-0 z-[3] pointer-events-none"
-              style={{
-                background:
-                  "linear-gradient(to right, rgba(16,37,27,0.72) 0%, rgba(16,37,27,0.34) 18%, rgba(16,37,27,0.06) 36%, rgba(16,37,27,0) 54%), linear-gradient(to top, rgba(16,37,27,0.78) 0%, rgba(16,37,27,0.18) 26%, rgba(16,37,27,0) 52%)",
-              }}
-            />
           </div>
 
           {/* ── TOP-LEFT COMPACT SEGMENT LIST + BOTTOM-CENTER EDITORIAL TEXT ── */}
